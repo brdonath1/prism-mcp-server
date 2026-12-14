@@ -23,10 +23,10 @@
   "author": "Brian (brdonath1)",
   "license": "MIT",
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.2.101",
-    "@anthropic-ai/claude-code": "^2.1.197",
-    "@anthropic-ai/sdk": "^0.81.0",
-    "@modelcontextprotocol/sdk": "^1.28.0",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.346",
+    "@anthropic-ai/claude-code": "^2.1.346",
+    "@anthropic-ai/sdk": "^0.99.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "express": "^5.1.0",
     "zod": "^4.0.0"
   },
