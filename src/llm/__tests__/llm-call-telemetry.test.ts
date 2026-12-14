@@ -75,10 +75,10 @@ describe("pricing — static list-price estimates", () => {
     expect(estimateCostUsd("grok-4.7", 1_000_000, 1_000_000)).toBe(16);
   });
 
-  it("gpt-6.2-sol is $2/$10 up to 272K input; above that the unsourced higher rate yields null", () => {
-    expect(estimateCostUsd("gpt-6.2-sol", 1_000_000, 1_000_000)).toBeNull();
+  it("gpt-6.2-sol is $2/$10 up to 272K input; above that the whole request is $4/$15", () => {
     expect(estimateCostUsd("gpt-6.2-sol", 272_000, 100_000)).toBe(1.544);
-    expect(estimateCostUsd("gpt-6.2-sol", 272_001, 0)).toBeNull();
+    expect(estimateCostUsd("gpt-6.2-sol", 272_001, 0)).toBe(1.088004);
+    expect(estimateCostUsd("gpt-6.2-sol", 1_000_000, 1_000_000)).toBe(19);
   });
 
   it("does not let the Cerebras gpt-oss row collide with the gpt-5.5 prefix", () => {

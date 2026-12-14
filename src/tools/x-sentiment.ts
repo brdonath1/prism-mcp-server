@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { MCP_SAFE_TIMEOUT } from "../config.js";
 import { emitLlmCall } from "../llm/llm-call-telemetry.js";
+import { resolveUsageCost } from "../llm/usage-cost.js";
 
 const XAI_RESPONSES_URL = "https://api.x.ai/v1/responses";
 const DEFAULT_MODEL = "grok-4.7";
@@ -133,23 +134,20 @@ export async function analyzeXSentiment({
   // HTTP-error and processing-exception paths carry it into telemetry too.
   let reported: { input: number | null; output: number | null; ticks: number | null } | null = null;
   const emitXSentimentCall = (success: boolean): void => {
-    const costUsd = reported?.ticks != null ? reported.ticks / 1e10 : null;
-    // Provider-measured cost (usage.cost_in_usd_ticks / 1e10, includes the X
-    // Search tool; docs.grok.com/developers/cost-tracking) wins. Otherwise a
-    // table estimate needs BOTH token counts; anything less is cost unknown,
-    // never a fabricated $0 from a substituted 0.
-    const hasBothTokens = reported?.input != null && reported?.output != null;
+    const resolved = resolveUsageCost({ input: reported?.input, output: reported?.output, ticks: reported?.ticks });
     emitLlmCall({
       call_site: "x_sentiment",
       provider: "xai",
       model,
       transport: "xai_responses",
       success,
-      input_tokens: reported?.input ?? 0,
-      output_tokens: reported?.output ?? 0,
+      input_tokens: resolved.input_tokens,
+      output_tokens: resolved.output_tokens,
       token_source: "usage",
-      measured_cost_usd: costUsd,
-      cost_unknown: costUsd === null && !hasBothTokens,
+      // Shared precedence (src/llm/usage-cost.ts): measured cost, else table
+      // estimate only with both counts, else unknown.
+      measured_cost_usd: resolved.cost_usd,
+      cost_unknown: resolved.cost_unknown,
       latency_ms: Date.now() - invocationStart,
       fallback_used: false,
       fallback_reason: null,

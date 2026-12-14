@@ -399,3 +399,49 @@ describe("provider adapters", () => {
     expect(JSON.stringify(outcome)).not.toContain("bad auth");
   });
 });
+
+describe("provider usage cost precedence (telemetry honesty)", () => {
+  async function xai(usage: Record<string, unknown> | undefined) {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      output: [{ content: [{ type: "output_text", text: "xai text" }] }],
+      status: "completed",
+      ...(usage ? { usage } : {}),
+    }), { status: 200 }));
+    return synthesizeViaProvider({
+      decision: decision({ provider: "xai", model: "grok-4.7", transport: "xai_responses", authEnvVar: "XAI_API_KEY" }),
+      systemPrompt: "s",
+      userContent: "u",
+      env: { XAI_API_KEY: "xai-test-secret" },
+      fetchImpl,
+    });
+  }
+
+  it("xAI: measured cost_in_usd_ticks wins and is carried as cost_usd", async () => {
+    expect(await xai({ input_tokens: 10, cost_in_usd_ticks: 250_000_000 })).toMatchObject({
+      success: true, cost_usd: 0.025, cost_unknown: false,
+    });
+  });
+
+  it("xAI: partial usage without measured cost is cost unknown, both counts allow an estimate", async () => {
+    expect(await xai({ output_tokens: 5 })).toMatchObject({ cost_usd: null, cost_unknown: true });
+    expect(await xai(undefined)).toMatchObject({ cost_usd: null, cost_unknown: true });
+    expect(await xai({ input_tokens: 10, output_tokens: 5 })).toMatchObject({ cost_usd: null, cost_unknown: false });
+  });
+
+  it("Gemini: thoughtsTokenCount is added to output tokens; missing candidates count is cost unknown", async () => {
+    const run = async (usageMetadata: Record<string, number>) => synthesizeViaProvider({
+      decision: decision({ provider: "gemini", model: "gemini-4-carbon", transport: "gemini_generate_content", authEnvVar: "GEMINI_API_KEY" }),
+      systemPrompt: "s",
+      userContent: "u",
+      env: { GEMINI_API_KEY: "gem-test-secret" },
+      fetchImpl: vi.fn().mockResolvedValue(new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "g" }] }, finishReason: "STOP" }],
+        usageMetadata,
+      }), { status: 200 })),
+    });
+    expect(await run({ promptTokenCount: 19, candidatesTokenCount: 8, thoughtsTokenCount: 100 }))
+      .toMatchObject({ input_tokens: 19, output_tokens: 108, cost_unknown: false });
+    expect(await run({ promptTokenCount: 19, thoughtsTokenCount: 100 }))
+      .toMatchObject({ cost_unknown: true });
+  });
+});

@@ -59,7 +59,7 @@
  *  - gemini-4-carbon $4/$20 — https://aistudio.google.com/docs/pricing
  *  - z-ai/glm-5.4 $1.4/$4.4 — OpenRouter public /api/v1/models (2026-12-14).
  *  - gpt-6.2-sol $2/$10 (developers.openai.com/api/docs/models/gpt-6.2-sol);
- *    the higher >272K-input rate is unsourced, so those calls are unpriced.
+ *    above 272K input tokens the whole request is $4/$15.
  * Old rows are kept for history/telemetry of calls made on older ids.
  *
  * Models without a sourced price (e.g. grok-4.3) intentionally have NO entry:
@@ -99,12 +99,11 @@ const MODEL_PRICE_TABLE: Record<string, ModelPrice> = {
     long_context: { min_input_tokens: 200_000, rate: { input_per_mtok: 4, output_per_mtok: 12 } },
   },
   // developers.openai.com/api/docs/models/gpt-6.2-sol: $2/$10 per MTok up to
-  // 272K input; a higher rate applies above 272K but is NOT sourced here, so
-  // such requests are unpriced (null) instead of under-estimated.
+  // 272K input; above 272K input the whole request is $4/$15.
   "gpt-6.2-sol": {
     input_per_mtok: 2,
     output_per_mtok: 10,
-    long_context: { min_input_tokens: 272_001, rate: null },
+    long_context: { min_input_tokens: 272_001, rate: { input_per_mtok: 4, output_per_mtok: 15 } },
   },
   "gemini-4-carbon": { input_per_mtok: 4, output_per_mtok: 20 },
   "z-ai/glm-5.4": { input_per_mtok: 1.4, output_per_mtok: 4.4 },
