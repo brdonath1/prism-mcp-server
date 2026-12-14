@@ -122,6 +122,48 @@ describe("prism_x_sentiment", () => {
     expect(result.summary).not.toMatch(/raw quoted post|@live_handle|https:\/\/x\.com/);
   });
 
+  describe("LLM_CALL cost telemetry", () => {
+    async function lastCall(fetchImpl: any) {
+      const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+      try {
+        await analyzeXSentiment({ topic: "PRISM MCP routing", env: liveEnv(), fetchImpl });
+        const calls = spy.mock.calls
+          .map((c) => { try { return JSON.parse(String(c[0])); } catch { return null; } })
+          .filter((e) => e?.msg === "LLM_CALL");
+        expect(calls).toHaveLength(1);
+        return calls[0];
+      } finally {
+        spy.mockRestore();
+      }
+    }
+
+    it("keeps provider-measured cost on an HTTP error response", async () => {
+      const call = await lastCall(vi.fn(async () =>
+        response({ usage: { cost_in_usd_ticks: 250_000_000 } }, 500)));
+      expect(call).toMatchObject({ success: false, est_cost_usd: 0.025, cost_source: "provider_usage" });
+    });
+
+    it("keeps provider-measured cost when response processing throws after decode", async () => {
+      const call = await lastCall(vi.fn(async () => ({
+        get ok(): boolean { throw new Error("boom"); },
+        text: async () => JSON.stringify({ usage: { cost_in_usd_ticks: 100_000_000 } }),
+      })));
+      expect(call).toMatchObject({ success: false, est_cost_usd: 0.01, cost_source: "provider_usage" });
+    });
+
+    it("partial token usage without measured cost is cost unknown, not a $0 estimate", async () => {
+      const call = await lastCall(vi.fn(async () =>
+        response({ output_text: "{}", usage: { output_tokens: 0 } })));
+      expect(call).toMatchObject({ est_cost_usd: null, cost_source: "unpriced" });
+    });
+
+    it("both token counts without measured cost use the price table", async () => {
+      const call = await lastCall(vi.fn(async () =>
+        response({ output_text: "{}", usage: { input_tokens: 1_000_000, output_tokens: 0 } })));
+      expect(call).toMatchObject({ est_cost_usd: 4, cost_source: "price_table_estimate" });
+    });
+  });
+
   it("does not return raw provider exception messages or API keys", async () => {
     const fetchImpl = vi.fn(async () => {
       throw new Error("request failed with secret test-xai-key and Authorization: Bearer test-xai-key");

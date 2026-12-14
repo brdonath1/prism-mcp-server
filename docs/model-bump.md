@@ -29,8 +29,11 @@ Every server-side model default is a named export of `src/models.ts`:
 `RECOMMENDATION_MODELS`. The capability registry knowing a model exists is still
 not by itself authorization to change what the banner recommends; the next bump
 needs the same explicit operator adoption (§5). The 5.5 `MODEL_CAPABILITIES`
-rows carry only a documented `api` cell (1M context, 128K max output);
-chat/`claude_code` resolve to the disclosed floor until evidence promotes them.
+rows carry documented 1M cells on all three surfaces: chat and `claude_code`
+cite the paid-plans help article and code.claude.com model-config; `api` is 1M
+context with a 128K max output. The cc_subprocess default effort is `max` for
+Sonnet 5 / 5.5, `medium` for Opus 5.5 (its documented default) and `high`
+otherwise; `SYNTHESIS_EFFORT` overrides all of them.
 
 **`MODEL_CAPABILITIES` maintenance guardrail.** A model bump that skips this
 registry silently leaves the new model on the `CONTEXT_WINDOW_FLOOR_TOKENS`
