@@ -62,35 +62,29 @@
  *
  * Fable 5 was removed from active defaults on 2026-06-25 after operator
  * availability evidence said it is unavailable for the foreseeable future.
- * Opus 4.8 is the current Claude fallback target for reasoning_heavy and
- * mixed. executional stays on Sonnet 5.
  *
- * ── HOLD as of 2026-08-14 (S203 F-B9) ─────────────────────────────────────
- * Opus 5 is GA and MODEL_CAPABILITIES below documents its 1M chat window, so
- * this registry knowingly recommends a generation behind its own capability
- * table. That is DELIBERATE, not drift: the recommendation surface pins what
- * the operator should SELECT in the claude.ai picker, and per the model-bump
- * SOP (docs/model-bump.md §1) that bump is auto-detected but HUMAN-MERGED —
- * it lands only on explicit operator adoption. Until the operator flips it,
- * the recommendation stays opus-4-8. Do not "fix" this to opus-5 as part of
- * an unrelated change; re-raise it as its own bump decision.
+ * ── ADOPTED 2026-12-14 ────────────────────────────────────────────────────
+ * The operator adopted the 5.5 generation on 2026-12-14 (pin every model to
+ * the newest of its family): reasoning_heavy/mixed -> Opus 5.5, executional ->
+ * Sonnet 5.5. This replaces the earlier 2026-08-14 hold (S203 F-B9) that kept
+ * the recommendation a generation behind MODEL_CAPABILITIES. Bumps stay
+ * human-merged per docs/model-bump.md §1.
  * ──────────────────────────────────────────────────────────────────────────
  */
 export const RECOMMENDATION_MODELS = {
-  reasoning_heavy: { code: "opus-4-8", display: "Opus 4.8", id: "claude-opus-4-8" },
-  mixed: { code: "opus-4-8", display: "Opus 4.8", id: "claude-opus-4-8" },
-  executional: { code: "sonnet-5", display: "Sonnet 5", id: "claude-sonnet-5" },
+  reasoning_heavy: { code: "opus-5-5", display: "Opus 5.5", id: "claude-opus-5-5" },
+  mixed: { code: "opus-5-5", display: "Opus 5.5", id: "claude-opus-5-5" },
+  executional: { code: "sonnet-5-5", display: "Sonnet 5.5", id: "claude-sonnet-5-5" },
 } as const;
 
 /**
  * Model the server calls for background synthesis (intelligence-brief +
  * pending-doc-updates). This is an API model id. Overridable per deployment
- * via the SYNTHESIS_MODEL env var (see config.ts). Pinned to Opus 4.8 as the
- * source fallback after Fable 5 was declared unavailable on 2026-06-25.
- * Production merge/deploy and Railway env adoption remain gated by the model
- * bump SOP's availability and cost checks.
+ * via the SYNTHESIS_MODEL env var (see config.ts). Pinned to Opus 5.5 (operator
+ * adoption 2026-12-14). Production merge/deploy and Railway env adoption remain
+ * gated by the model bump SOP's availability and cost checks.
  */
-export const SYNTHESIS_MODEL_ID = "claude-opus-4-8";
+export const SYNTHESIS_MODEL_ID = "claude-opus-5-5";
 
 /**
  * Default model for Claude Code dispatches (cc_dispatch / cc_status), sent to
@@ -100,7 +94,26 @@ export const SYNTHESIS_MODEL_ID = "claude-opus-4-8";
  * config.ts; pinning the full id keeps every server-side model default in
  * this file's single edit block.
  */
-export const CC_DISPATCH_MODEL_ID = "claude-opus-4-8";
+export const CC_DISPATCH_MODEL_ID = "claude-opus-5-5";
+
+/**
+ * Model ids for which the cc_subprocess synthesis wrapper may forward adaptive
+ * thinking (D-206 keeps legacy Sonnet 4.x off it). Includes the previous
+ * Sonnet 5 id so existing env pins keep their behaviour. Opus 5.5 and Sonnet
+ * 5.5 reject `thinking: {type:"disabled"}` / `budget_tokens` with HTTP 400 and
+ * accept neither temperature, top_p nor top_k, so the wrapper must only ever
+ * send `{type:"adaptive"}` or omit the field. Lives here so pin literals stay
+ * out of src/ai (docs/model-bump.md pin audit).
+ */
+export const ADAPTIVE_THINKING_MODEL_IDS: readonly string[] = [
+  "claude-sonnet-5",
+  "claude-sonnet-5-5",
+  "claude-opus-5-5",
+];
+
+/** Subset of ADAPTIVE_THINKING_MODEL_IDS that runs at `max` effort on the
+ *  cc_subprocess path (Sonnet 5 family; defaults to high on Sonnet 5.5). */
+export const MAX_EFFORT_MODEL_IDS: readonly string[] = ["claude-sonnet-5", "claude-sonnet-5-5"];
 
 /**
  * Derive a human display label from a model id — registry-coupled provenance
@@ -112,7 +125,7 @@ export const CC_DISPATCH_MODEL_ID = "claude-opus-4-8";
  *
  *   "claude-fable-5"      -> "Fable 5"
  *   "claude-opus-4-8"     -> "Opus 4.8"
- *   "claude-sonnet-5"      -> "Sonnet 5"
+ *   "claude-sonnet-5-5"    -> "Sonnet 5.5"
  *
  * Unparseable ids fall back to the id verbatim (still truthful, just unstyled).
  */
@@ -258,6 +271,28 @@ const MAX_NO_CREDIT_STEP =
  * number borrowed from a neighbouring column.
  */
 export const MODEL_CAPABILITIES: Record<string, ModelCapability> = {
+  // 5.5 rows carry ONLY the api cell (documented 1M context, 128K max output).
+  // No chat / claude_code cell: no statement or measurement about those
+  // surfaces exists for 5.5, and the guardrail forbids carrying the API figure
+  // across, so they resolve to the disclosed floor until evidence promotes them.
+  "opus-5-5": {
+    display: "Opus 5.5",
+    api: {
+      tokens: 1_000_000,
+      source: "documented",
+      as_of: "2026-12-14",
+      note: "API context 1M, max output 128K (operator-supplied model facts, 2026-12-14).",
+    },
+  },
+  "sonnet-5-5": {
+    display: "Sonnet 5.5",
+    api: {
+      tokens: 1_000_000,
+      source: "documented",
+      as_of: "2026-12-14",
+      note: "API context 1M, max output 128K (operator-supplied model facts, 2026-12-14).",
+    },
+  },
   "opus-5": {
     display: "Opus 5",
     chat: { tokens: 1_000_000, source: "documented", as_of: REGISTRY_AS_OF, ref: PAID_PLANS_REF },

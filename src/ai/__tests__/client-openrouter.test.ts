@@ -137,7 +137,7 @@ describe("synthesize() — openrouter mechanical-tier leg", () => {
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.content).toBe(content);
-      expect(result.model).toBe("z-ai/glm-5.2");
+      expect(result.model).toBe("z-ai/glm-5.4");
       expect(result.transport).toBe("openai_compatible_chat");
       // baselines followup served-by-footer (2026-08-16 S209): mutation pin
       // on the synthesize() success re-wrap -- fails if that assignment is
@@ -157,7 +157,7 @@ describe("synthesize() — openrouter mechanical-tier leg", () => {
     expect(llmCalls[0]).toMatchObject({
       call_site: "synthesis_pdu",
       provider: "openrouter",
-      model: "z-ai/glm-5.2",
+      model: "z-ai/glm-5.4",
       transport: "openai_compatible_chat",
       success: true,
       input_tokens: 44,
@@ -196,7 +196,7 @@ describe("synthesize() — openrouter mechanical-tier leg", () => {
     expect(fallbackWarns).toHaveLength(1);
     expect(fallbackWarns[0]).toMatchObject({
       provider: "openrouter",
-      model: "z-ai/glm-5.2",
+      model: "z-ai/glm-5.4",
       fallback_reason: "validation_failed",
       projectSlug: "prism",
     });
@@ -213,8 +213,8 @@ describe("synthesize() — openrouter mechanical-tier leg", () => {
       fallback_used: true,
       fallback_reason: "validation_failed",
       // Anthropic served → measured openrouter cost must NOT leak through;
-      // Opus 4.8 price-table estimate: 100/1M*$5 + 50/1M*$25 = $0.00175.
-      est_cost_usd: 0.00175,
+      // Opus 5.5 price-table estimate: 100/1M*$4 + 50/1M*$20 = $0.0014.
+      est_cost_usd: 0.0014,
       cost_source: "price_table_estimate",
     });
   });

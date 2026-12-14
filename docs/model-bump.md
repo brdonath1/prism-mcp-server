@@ -1,8 +1,12 @@
 # Model Bump SOP — the canonical fleet migration procedure (D-254)
 
-> **Current source fallback** (2026-06-25): Claude Fable 5 is unavailable for
-> the foreseeable future per operator direction, so repo-visible defaults fall
-> back to Claude Opus 4.8 (`claude-opus-4-8`). This document is the checklist
+> **Current pins** (2026-12-14): the operator adopted the 5.5 generation, so
+> repo-visible defaults are Claude Opus 5.5 (`claude-opus-5-5`) for
+> reasoning/mixed recommendation, synthesis and `cc_dispatch`, and Claude
+> Sonnet 5.5 (`claude-sonnet-5-5`) for executional. The Claude Code CLI must be
+> >= 2.1.280 for these ids (`@anthropic-ai/claude-code` is pinned in
+> `package.json`; `findClaudeExecutable` prefers `node_modules/.bin/claude`).
+> This document is the checklist
 > for the NEXT bump. The guiding invariant: **inside this repo, a model
 > migration is one edit block in `src/models.ts`** — everything else either
 > derives from the registry or lives on a surface outside this repo, enumerated
@@ -19,15 +23,14 @@ Every server-side model default is a named export of `src/models.ts`:
 | `CC_DISPATCH_MODEL_ID` | Default model for Claude Code dispatches (`cc_dispatch`) | `src/config.ts:449` → `CC_DISPATCH_MODEL` |
 | `MODEL_CAPABILITIES` | Per-(model × surface) context-window registry (brief-s5) — one row per model, one cell per `chat`/`claude_code`/`api` surface, each cell independently provenanced (`documented`/`inferred`/`observed`/`undocumented_floor`) + an `as_of` staleness date. NOT a single default — a lookup table a model bump must extend, not just edit. | `resolveContextWindow()` (`src/models.ts`) → `src/tools/bootstrap.ts`'s `client_model`/`client_surface` contract, which reports a provenance-tagged `context_window` in the boot response |
 
-**`RECOMMENDATION_MODELS` opus-5 bump — HELD (F-B9).** Opus 5 is now a
-current chat model (`MODEL_CAPABILITIES["opus-5"]` above), but
-`reasoning_heavy`/`mixed` remain deliberately pinned to `claude-opus-4-8` —
-the recommendation bump is HELD (dated 2026-08-14) pending explicit operator
-adoption. The capability registry knowing a model exists is not by itself
-authorization to change what the banner recommends the operator select;
-`src/models.ts` carries the dated hold comment inline next to
-`RECOMMENDATION_MODELS`. Do not bump this pin as a side effect of an
-unrelated edit — treat it the same as any other gated bump (§5).
+**`RECOMMENDATION_MODELS` — ADOPTED 2026-12-14.** The earlier opus-5 hold
+(F-B9, 2026-08-14) is released: the operator adopted Opus 5.5 / Sonnet 5.5 on
+2026-12-14 and `src/models.ts` carries the dated note next to
+`RECOMMENDATION_MODELS`. The capability registry knowing a model exists is still
+not by itself authorization to change what the banner recommends; the next bump
+needs the same explicit operator adoption (§5). The 5.5 `MODEL_CAPABILITIES`
+rows carry only a documented `api` cell (1M context, 128K max output);
+chat/`claude_code` resolve to the disclosed floor until evidence promotes them.
 
 **`MODEL_CAPABILITIES` maintenance guardrail.** A model bump that skips this
 registry silently leaves the new model on the `CONTEXT_WINDOW_FLOOR_TOKENS`
@@ -53,9 +56,9 @@ grep -rnE '"claude-[a-z]+-[0-9]' src --include='*.ts' | grep -v __tests__ | grep
 **Exception: `src/llm/pricing.ts`.** Hand-maintained cross-vendor LIST-PRICE
 table (D-275 telemetry — feeds `estimateCostUsd` and the `LLM_CALL` cost
 line), deliberately OUTSIDE the single switch. Its rows are keyed by the
-*full provider model-id string* — `claude-opus-4-8`, `gpt-5.5`,
-`gemini-3.1-pro-preview`, `deepseek-v4-pro`, `grok-4.3`, `sonar-pro`,
-`z-ai/glm-5.2` — across 4+ vendors this repo does not own defaults for
+*full provider model-id string* — `claude-opus-5-5`, `gpt-6.2-sol`,
+`gemini-4-carbon`, `deepseek-v4-pro`, `grok-4.7`, `sonar-pro`,
+`z-ai/glm-5.4` — across 4+ vendors this repo does not own defaults for
 anywhere else in the registry. Registry-keying it would add a layer of
 indirection without removing the hand-maintenance the table already
 requires (a price row per model any deployment might call, per vendor);
@@ -111,7 +114,7 @@ writing — verify via a live boot's `context_window`/`context_estimate`
 before assuming the override is clear.
 
 Each `RECOMMENDATION_MODEL_*` value is an Anthropic model id (e.g.
-`claude-opus-4-8`); the classifier derives the banner's short `code` and
+`claude-opus-5-5`); the classifier derives the banner's short `code` and
 `display` from it (`modelDisplayFromId`, stripping a `claude-` prefix and any
 `[1m]` suffix).
 
@@ -203,7 +206,7 @@ the rest live outside this repo.
 | # | Surface | Owner / mechanism | Action |
 |---|---|---|---|
 | a | **This repo's registry** | PR to `src/models.ts` (the single switch, §1) | Edit the constants; keep `KNOWN_FAMILIES` + `extractPins()` contracts (§1); build/test/pin-audit; merge. Railway auto-deploys on merge. |
-| b | **Railway env overrides** | Chat-side (operator + claude.ai session) | Flip `SYNTHESIS_BRIEF_MODEL`, `SYNTHESIS_DRAFT_MODEL`, `CC_DISPATCH_MODEL` to the new id. 2026-06-25 source fallback: all three defaults → `claude-opus-4-8`; live Railway env values are not read or changed by this repo. `SYNTHESIS_PDU_MODEL` held (§3) -- RELEASED 2026-08-17 by the operator's synthesis Sonnet 5 OAuth speed-flip directive (plan v6, prism repo docs): the hold no longer applies; PDU may route `claude-sonnet-5` via cc_subprocess like brief/draft. Prior hold language in §3 is kept for history and annotated there. Gate: INS-244 / INS-245 (§5). |
+| b | **Railway env overrides** | Chat-side (operator + claude.ai session) | Flip `SYNTHESIS_BRIEF_MODEL`, `SYNTHESIS_DRAFT_MODEL`, `CC_DISPATCH_MODEL` to the new id. 2026-12-14 pins: all three defaults → `claude-opus-5-5`; live Railway env values are not read or changed by this repo. `SYNTHESIS_PDU_MODEL` held (§3) -- RELEASED 2026-08-17 by the operator's synthesis Sonnet 5 OAuth speed-flip directive (plan v6, prism repo docs): the hold no longer applies; PDU may route `claude-sonnet-5` via cc_subprocess like brief/draft. Prior hold language in §3 is kept for history and annotated there. Gate: INS-244 / INS-245 (§5). |
 | c | **Trigger daemon runtime config** | chezmoi-managed `~/.config/trigger/trigger.config.yaml` (INS-277) | Update the daemon's model setting in the chezmoi source, apply, then run the daemon's `rebuild-if-code` / kickstart path so running state picks it up. |
 | d | **Operator local Claude Code setting** | Operator's machine | Update the local CC model preference (e.g. `claude config` / settings) so interactive local sessions match the fleet. |
 | e | **Living-document references** | INS-307 per-line manifest — **only** | Do **not** mass-edit model mentions across PRISM living docs. The INS-307 manifest tracks model references per line; stale prose references are updated through normal doc maintenance, not a bump sweep. |
@@ -216,9 +219,8 @@ human-reviewed even when the freshness automation opens the PR:
 
 - **Availability probe:** confirm the new model id (and its alias) return
   completions on the Max OAuth CC surface before flipping any
-  `cc_subprocess`-routed call-site or the dispatch default. The 2026-06-25
-  source fallback to Opus 4.8 uses official Anthropic availability and pricing
-  evidence only; no Max OAuth probe, Railway env flip, merge, or production
+  `cc_subprocess`-routed call-site or the dispatch default. The 2026-12-14
+  pin to Opus 5.5 relies on operator-supplied availability and pricing facts; no Max OAuth probe, Railway env flip, merge, or production
   deploy is implied by the local source change.
 - **Long-context probe (per call-site):** a call-site relying on a `[1m]`
   window needs its own probe on the new model's long-context variant before

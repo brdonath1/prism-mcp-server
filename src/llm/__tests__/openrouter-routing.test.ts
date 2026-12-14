@@ -35,7 +35,7 @@ function stagedEnv(sites = "synthesis_draft,synthesis_pdu"): RoutingEnv {
   return {
     ...liveEnvWithoutOpenrouter(),
     OPENROUTER_API_KEY: "test-openrouter-key",
-    LLM_ROUTING_OPENROUTER_MODEL: "z-ai/glm-5.2",
+    LLM_ROUTING_OPENROUTER_MODEL: "z-ai/glm-5.4",
     LLM_ROUTING_OPENROUTER_SITES: sites,
   };
 }
@@ -47,12 +47,12 @@ const SYNTHESIS_SURFACES: LlmSurface[] = [
 ];
 
 describe("LLM_ROUTING_OPENROUTER_SITES — activation semantics", () => {
-  it("routes staged sites (draft + pdu) to live openrouter/z-ai/glm-5.2 and leaves brief on openai", () => {
+  it("routes staged sites (draft + pdu) to live openrouter/z-ai/glm-5.4 and leaves brief on openai", () => {
     const env = stagedEnv();
 
     expect(resolveRoute({ surface: "synthesis_draft", taskClass: "synthesis-draft" }, env)).toMatchObject({
       provider: "openrouter",
-      model: "z-ai/glm-5.2",
+      model: "z-ai/glm-5.4",
       transport: "openai_compatible_chat",
       authEnvVar: "OPENROUTER_API_KEY",
       qualityTier: "mechanical-cost",
@@ -63,14 +63,14 @@ describe("LLM_ROUTING_OPENROUTER_SITES — activation semantics", () => {
     });
     expect(resolveRoute({ surface: "synthesis_pdu", taskClass: "synthesis-pdu" }, env)).toMatchObject({
       provider: "openrouter",
-      model: "z-ai/glm-5.2",
+      model: "z-ai/glm-5.4",
       liveInvocationAllowed: true,
       reason: "live-provider-route",
     });
     // Stage 2 has NOT flipped: the brief stays on its existing openai route.
     expect(resolveRoute({ surface: "synthesis_brief", taskClass: "synthesis-brief" }, env)).toMatchObject({
       provider: "openai",
-      model: "gpt-5.5",
+      model: "gpt-6.2-sol",
       transport: "openai_responses",
       liveInvocationAllowed: true,
       reason: "live-provider-route",
@@ -83,7 +83,7 @@ describe("LLM_ROUTING_OPENROUTER_SITES — activation semantics", () => {
     const unset: RoutingEnv = {
       ...baseline,
       OPENROUTER_API_KEY: "test-openrouter-key",
-      LLM_ROUTING_OPENROUTER_MODEL: "z-ai/glm-5.2",
+      LLM_ROUTING_OPENROUTER_MODEL: "z-ai/glm-5.4",
     };
     for (const surface of [...SYNTHESIS_SURFACES, "recommendation", "cc_dispatch"] as LlmSurface[]) {
       const input = { surface, taskClass: `regression-${surface}` };
@@ -160,13 +160,13 @@ describe("LLM_ROUTING_OPENROUTER_SITES — activation semantics", () => {
     env.LLM_ROUTING_DRY_RUN = "true";
     expect(resolveRoute({ surface: "synthesis_pdu", taskClass: "t" }, env)).toMatchObject({
       provider: "openrouter",
-      model: "z-ai/glm-5.2",
+      model: "z-ai/glm-5.4",
       liveInvocationAllowed: false,
       reason: "routing-dry-run",
     });
   });
 
-  it("honors the LLM_ROUTING_OPENROUTER_MODEL override and its z-ai/glm-5.2 default", () => {
+  it("honors the LLM_ROUTING_OPENROUTER_MODEL override and its z-ai/glm-5.4 default", () => {
     const withOverride = stagedEnv();
     withOverride.LLM_ROUTING_OPENROUTER_MODEL = "z-ai/glm-5.2-air";
     expect(resolveRoute({ surface: "synthesis_draft", taskClass: "t" }, withOverride).model)
@@ -175,7 +175,7 @@ describe("LLM_ROUTING_OPENROUTER_SITES — activation semantics", () => {
     const withoutOverride = stagedEnv();
     delete withoutOverride.LLM_ROUTING_OPENROUTER_MODEL;
     expect(resolveRoute({ surface: "synthesis_draft", taskClass: "t" }, withoutOverride).model)
-      .toBe("z-ai/glm-5.2");
+      .toBe("z-ai/glm-5.4");
   });
 
   it("requires no LLM_ROUTING_ALLOWED_PROVIDERS mutation — and openrouter cannot serve via provider vars without SITES", () => {

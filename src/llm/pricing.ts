@@ -52,7 +52,17 @@
  *    $0.15-0.55 / $0.40-1.20). Open-weights MoE, cheap-tier class.
  *  - gemma-4-31b: UNVERIFIED midpoint $0.20/$0.60 (assumed range
  *    $0.10-0.35 / $0.30-1.00). Smallest of the three.
- * Models without a sourced price (e.g. grok-4.3) intentionally have NO entry:
+ * Added as of 2026-12-14 (operator-supplied list prices, sources named per row):
+ *  - claude-opus-5-5 $4/$20, claude-sonnet-5-5 $2/$10 (Anthropic list prices).
+ *  - grok-4.7 $2.00/$6.00 input/output at the <200k-token tier (cached input
+ *    $0.50; not modelled here) — https://docs.grok.com/developers/pricing
+ *  - gemini-4-carbon $4/$20 — https://aistudio.google.com/docs/pricing
+ *  - z-ai/glm-5.4 $1.4/$4.4 — OpenRouter public /api/v1/models (2026-12-14).
+ *  - gpt-6.2-sol: NO sourced price exists in this repo, so it is intentionally
+ *    unpriced (estimateCostUsd returns null); add a row when a source is cited.
+ * Old rows are kept for history/telemetry of calls made on older ids.
+ *
+ * Models without a sourced price (e.g. grok-4.3, gpt-6.2-sol) intentionally have NO entry:
  * estimateCostUsd returns null rather than inventing a number.
  */
 
@@ -69,6 +79,11 @@ interface ModelPrice {
  * base model.
  */
 const MODEL_PRICE_TABLE: Record<string, ModelPrice> = {
+  "claude-opus-5-5": { input_per_mtok: 4, output_per_mtok: 20 },
+  "claude-sonnet-5-5": { input_per_mtok: 2, output_per_mtok: 10 },
+  "grok-4.7": { input_per_mtok: 2, output_per_mtok: 6 },
+  "gemini-4-carbon": { input_per_mtok: 4, output_per_mtok: 20 },
+  "z-ai/glm-5.4": { input_per_mtok: 1.4, output_per_mtok: 4.4 },
   "claude-opus-4-8": { input_per_mtok: 5, output_per_mtok: 25 },
   "claude-sonnet-5": { input_per_mtok: 3, output_per_mtok: 15 },
   "claude-haiku-4-5": { input_per_mtok: 1, output_per_mtok: 5 },

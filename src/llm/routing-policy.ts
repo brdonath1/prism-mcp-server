@@ -73,7 +73,7 @@ export function resolveRoute(
   }
 
   const provider = getProviderRegistry().find((entry) => entry.id === selectedProvider);
-  if (!provider?.supportedSurfaces.includes(input.surface)) {
+  if (!provider || provider.activationStatus === "retired" || !provider.supportedSurfaces.includes(input.surface)) {
     return currentAnthropicFallback(input, "activation-not-authorized");
   }
 

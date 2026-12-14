@@ -11,7 +11,7 @@ import { MCP_SAFE_TIMEOUT } from "../config.js";
 import { emitLlmCall } from "../llm/llm-call-telemetry.js";
 
 const XAI_RESPONSES_URL = "https://api.x.ai/v1/responses";
-const DEFAULT_MODEL = "grok-4.3";
+const DEFAULT_MODEL = "grok-4.7";
 const SENTIMENT_LABELS = [
   "positive",
   "neutral",

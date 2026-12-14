@@ -314,12 +314,12 @@ describe("synthesize() — per-call-site routing", () => {
     expect(mockSubprocess).not.toHaveBeenCalled();
     if (result.success) {
       expect(result.content).toContain("from openai");
-      expect(result.model).toBe("gpt-5.5");
+      expect(result.model).toBe("gpt-6.2-sol");
       expect(result.transport).toBe("openai_responses");
     }
     const [_url, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body)).toMatchObject({
-      model: "gpt-5.5",
+      model: "gpt-6.2-sol",
       max_output_tokens: 300,
     });
   });

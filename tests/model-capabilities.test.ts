@@ -240,6 +240,20 @@ describe("normalizeModelKey", () => {
     expect(resolveContextWindow("sonnet-5", "chat", AT_SEED).tokens).toBe(1_000_000);
   });
 
+  it("5.5 models: documented 1M api cell; chat/claude_code stay on the disclosed floor (no cross-surface carry)", () => {
+    for (const [id, key] of [["claude-opus-5-5", "opus-5-5"], ["claude-sonnet-5-5", "sonnet-5-5"], ["opus-5-5", "opus-5-5"], ["Sonnet 5.5", "sonnet-5-5"]] as const) {
+      const api = resolveContextWindow(id, "api", AT_SEED);
+      expect(api.matched).toBe(key);
+      expect(api.tokens).toBe(1_000_000);
+      expect(api.source).toBe("documented");
+      for (const surface of ["chat", "claude_code"] as const) {
+        const r = resolveContextWindow(id, surface, AT_SEED);
+        expect(r.tokens).toBe(200_000);
+        expect(r.source).toBe("undocumented_floor");
+      }
+    }
+  });
+
   it.each([
     ["claude-fable-5-1", "canonical API id"],
     ["fable-5-1", "registry key form"],

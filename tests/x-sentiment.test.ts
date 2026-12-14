@@ -67,7 +67,7 @@ describe("prism_x_sentiment", () => {
       }),
     );
     expect(requestBody).toMatchObject({
-      model: "grok-4.3",
+      model: "grok-4.7",
       store: false,
       tools: [{ type: "x_search", from_date: "2026-06-20", to_date: "2026-06-26" }],
     });

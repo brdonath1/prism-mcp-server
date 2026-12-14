@@ -35,7 +35,7 @@ describe("provider registry", () => {
       displayName: "OpenRouter",
       authEnvVar: "OPENROUTER_API_KEY",
       modelEnvVar: "LLM_ROUTING_OPENROUTER_MODEL",
-      defaultModel: "z-ai/glm-5.2",
+      defaultModel: "z-ai/glm-5.4",
       transport: "openai_compatible_chat",
       activationStatus: "active_when_configured",
     });
@@ -60,7 +60,8 @@ describe("provider registry", () => {
       modelEnvVar: "LLM_ROUTING_CEREBRAS_MODEL",
       defaultModel: "zai-glm-4.7",
       transport: "openai_compatible_chat",
-      activationStatus: "active_when_configured",
+      // Retired 2026-12-14: zai-glm-4.7 removed from the Cerebras catalog.
+      activationStatus: "retired",
       qualityPolicy: "quality-before-cost",
     });
     // Same routable synthesis surfaces as the other configured providers --
@@ -85,7 +86,9 @@ describe("provider registry", () => {
     });
     for (const provider of registry.filter((entry) => entry.id !== "anthropic")) {
       expect(provider.supportedSurfaces).not.toContain("cc_dispatch");
-      expect(provider.activationStatus).toBe("active_when_configured");
+      expect(provider.activationStatus).toBe(
+        provider.id === "cerebras" ? "retired" : "active_when_configured",
+      );
       expect(provider.defaultModel).toMatch(/\S/);
       expect(provider.modelEnvVar).toMatch(/^LLM_ROUTING_/);
     }

@@ -62,6 +62,15 @@ describe("pricing — static list-price estimates", () => {
     }
   });
 
+  it("prices the 2026-12-14 pins from the sourced rows; gpt-6.2-sol stays unpriced", () => {
+    expect(estimateCostUsd("claude-opus-5-5", 1_000_000, 1_000_000)).toBe(24);
+    expect(estimateCostUsd("claude-sonnet-5-5", 1_000_000, 1_000_000)).toBe(12);
+    expect(estimateCostUsd("grok-4.7", 1_000_000, 1_000_000)).toBe(8);
+    expect(estimateCostUsd("gemini-4-carbon", 1_000_000, 1_000_000)).toBe(24);
+    expect(estimateCostUsd("z-ai/glm-5.4", 1_000_000, 1_000_000)).toBe(5.8);
+    expect(estimateCostUsd("gpt-6.2-sol", 1_000, 1_000)).toBeNull();
+  });
+
   it("does not let the Cerebras gpt-oss row collide with the gpt-5.5 prefix", () => {
     // Longest-prefix matching must keep these two apart -- "gpt-oss-120b"
     // and "gpt-5.5" share only "gpt", so neither may price the other.

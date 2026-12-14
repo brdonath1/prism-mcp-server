@@ -28,7 +28,7 @@ const PROVIDER_REGISTRY: readonly ProviderMetadata[] = [
     displayName: "OpenAI",
     authEnvVar: "OPENAI_API_KEY",
     modelEnvVar: "LLM_ROUTING_OPENAI_MODEL",
-    defaultModel: "gpt-5.5",
+    defaultModel: "gpt-6.2-sol",
     transport: "openai_responses",
     supportedSurfaces: [...ROUTABLE_SYNTHESIS_SURFACES],
     activationStatus: "active_when_configured",
@@ -39,7 +39,7 @@ const PROVIDER_REGISTRY: readonly ProviderMetadata[] = [
     displayName: "Gemini",
     authEnvVar: "GEMINI_API_KEY",
     modelEnvVar: "LLM_ROUTING_GEMINI_MODEL",
-    defaultModel: "gemini-3.1-pro-preview",
+    defaultModel: "gemini-4-carbon",
     transport: "gemini_generate_content",
     supportedSurfaces: [...ROUTABLE_SYNTHESIS_SURFACES],
     activationStatus: "active_when_configured",
@@ -80,7 +80,12 @@ const PROVIDER_REGISTRY: readonly ProviderMetadata[] = [
     defaultModel: "zai-glm-4.7",
     transport: "openai_compatible_chat",
     supportedSurfaces: [...ROUTABLE_SYNTHESIS_SURFACES],
-    activationStatus: "active_when_configured",
+    // RETIRED 2026-12-14: zai-glm-4.7 was removed from the Cerebras catalog
+    // (now inkling-2-small preview, gpt-oss-120b, qwen-3.8-27b) and there is no
+    // same-tier successor. The row stays so history/telemetry and env parsing
+    // keep working, but routing refuses it (routing-policy.ts) until a
+    // reviewed successor is chosen.
+    activationStatus: "retired",
     qualityPolicy: "quality-before-cost",
   },
   {
@@ -88,7 +93,7 @@ const PROVIDER_REGISTRY: readonly ProviderMetadata[] = [
     displayName: "xAI",
     authEnvVar: "XAI_API_KEY",
     modelEnvVar: "LLM_ROUTING_XAI_MODEL",
-    defaultModel: "grok-4.3",
+    defaultModel: "grok-4.7",
     transport: "xai_responses",
     supportedSurfaces: [...ROUTABLE_SYNTHESIS_SURFACES],
     activationStatus: "active_when_configured",
@@ -106,7 +111,7 @@ const PROVIDER_REGISTRY: readonly ProviderMetadata[] = [
     qualityPolicy: "quality-before-cost",
   },
   {
-    // D-275 mechanical tier (brief-s196c): GLM-5.2 via OpenRouter's
+    // D-275 mechanical tier (brief-s196c): GLM-5.x via OpenRouter's
     // OpenAI-compatible chat endpoint. Serves ONLY the three mechanical
     // synthesis sites — never recommendation (NON-LLM) or cc_dispatch
     // (protected Claude judgment tier). Activated per-site via
@@ -116,7 +121,7 @@ const PROVIDER_REGISTRY: readonly ProviderMetadata[] = [
     displayName: "OpenRouter",
     authEnvVar: "OPENROUTER_API_KEY",
     modelEnvVar: "LLM_ROUTING_OPENROUTER_MODEL",
-    defaultModel: "z-ai/glm-5.2",
+    defaultModel: "z-ai/glm-5.4",
     transport: "openai_compatible_chat",
     supportedSurfaces: ["synthesis_brief", "synthesis_draft", "synthesis_pdu"],
     activationStatus: "active_when_configured",

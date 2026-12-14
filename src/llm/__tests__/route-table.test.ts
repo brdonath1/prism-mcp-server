@@ -2,7 +2,7 @@
  * D-275 / brief-s196c — LLM_ROUTING_TABLE startup table (§4.8).
  *
  * Under tonight's staged env the table must show synthesis_draft +
- * synthesis_pdu → openrouter/z-ai/glm-5.2 and everything else unchanged
+ * synthesis_pdu → openrouter/z-ai/glm-5.4 and everything else unchanged
  * (brief verification item 2) — and never carry a secret value.
  *
  * NOTE: buildResolvedRoutingTable consults resolveCallSiteRouting, which
@@ -35,7 +35,7 @@ const STAGED_ENV: Record<string, string> = {
   SYNTHESIS_PDU_TRANSPORT: "cc_subprocess",
   SYNTHESIS_PDU_MODEL: "claude-opus-4-8",
   OPENROUTER_API_KEY: "openrouter-test-secret-value",
-  LLM_ROUTING_OPENROUTER_MODEL: "z-ai/glm-5.2",
+  LLM_ROUTING_OPENROUTER_MODEL: "z-ai/glm-5.4",
   LLM_ROUTING_OPENROUTER_SITES: "synthesis_draft,synthesis_pdu",
 };
 
@@ -57,27 +57,27 @@ afterEach(() => {
 });
 
 describe("LLM_ROUTING_TABLE — resolved startup routing table", () => {
-  it("shows draft+pdu on live openrouter/z-ai/glm-5.2 and everything else unchanged", () => {
+  it("shows draft+pdu on live openrouter/z-ai/glm-5.4 and everything else unchanged", () => {
     const rows = buildResolvedRoutingTable();
     const bySite = Object.fromEntries(rows.map((row) => [row.call_site, row]));
 
     expect(bySite.synthesis_draft).toMatchObject({
       provider: "openrouter",
-      model: "z-ai/glm-5.2",
+      model: "z-ai/glm-5.4",
       transport: "openai_compatible_chat",
       live: true,
       reason: "live-provider-route",
     });
     expect(bySite.synthesis_pdu).toMatchObject({
       provider: "openrouter",
-      model: "z-ai/glm-5.2",
+      model: "z-ai/glm-5.4",
       transport: "openai_compatible_chat",
       live: true,
     });
     // Stage 2 not flipped: brief remains the live openai route.
     expect(bySite.synthesis_brief).toMatchObject({
       provider: "openai",
-      model: "gpt-5.5",
+      model: "gpt-6.2-sol",
       transport: "openai_responses",
       live: true,
     });

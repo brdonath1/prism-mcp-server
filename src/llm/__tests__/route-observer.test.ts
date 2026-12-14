@@ -11,8 +11,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { observeRoute } from "../route-observer.js";
 
-describe("route-observer telemetry -- cerebras decisions", () => {
-  it("LLM_ROUTE_OBSERVATION carries qualityTier: mechanical-cost for a cerebras route", () => {
+describe("route-observer telemetry -- retired cerebras decisions", () => {
+  it("a retired cerebras request is observed as the Anthropic fallback, never a live cerebras route", () => {
     const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
     try {
@@ -27,17 +27,17 @@ describe("route-observer telemetry -- cerebras decisions", () => {
         },
       );
 
-      expect(decision.qualityTier).toBe("mechanical-cost");
+      expect(decision.provider).toBe("anthropic");
+      expect(decision.liveInvocationAllowed).toBe(false);
 
       const routeLogs = stdoutSpy.mock.calls
         .map((call) => JSON.parse(String(call[0])))
         .filter((entry) => entry.msg === "LLM_ROUTE_OBSERVATION");
       expect(routeLogs).toHaveLength(1);
       expect(routeLogs[0]).toMatchObject({
-        provider: "cerebras",
-        qualityTier: "mechanical-cost",
-        liveInvocationAllowed: true,
-        reason: "live-provider-route",
+        provider: "anthropic",
+        liveInvocationAllowed: false,
+        reason: "activation-not-authorized",
       });
     } finally {
       stdoutSpy.mockRestore();
