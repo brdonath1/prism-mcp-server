@@ -131,7 +131,7 @@ export async function analyzeXSentiment({
   const invocationStart = Date.now();
   const emitXSentimentCall = (
     success: boolean,
-    usage?: { input_tokens: number; output_tokens: number },
+    usage?: { input_tokens: number; output_tokens: number; cost_usd?: number },
   ): void => {
     emitLlmCall({
       call_site: "x_sentiment",
@@ -142,7 +142,11 @@ export async function analyzeXSentiment({
       input_tokens: usage?.input_tokens ?? 0,
       output_tokens: usage?.output_tokens ?? 0,
       token_source: "usage",
-      measured_cost_usd: null,
+      // Provider-measured cost (usage.cost_in_usd_ticks / 1e10, includes the X
+      // Search tool; docs.grok.com/developers/cost-tracking) when present.
+      // No usage reported -> cost unknown, never a fabricated $0.
+      measured_cost_usd: usage?.cost_usd ?? null,
+      cost_unknown: usage === undefined,
       latency_ms: Date.now() - invocationStart,
       fallback_used: false,
       fallback_reason: null,
@@ -204,10 +208,19 @@ export async function analyzeXSentiment({
       .map((value) => pickEnum(value, CAVEAT_LABELS, null))
       .filter((value): value is CaveatLabel => value !== null);
 
-    emitXSentimentCall(true, {
-      input_tokens: numericPath(payload, ["usage", "input_tokens"]) ?? 0,
-      output_tokens: numericPath(payload, ["usage", "output_tokens"]) ?? 0,
-    });
+    const inTok = numericPath(payload, ["usage", "input_tokens"]);
+    const outTok = numericPath(payload, ["usage", "output_tokens"]);
+    const ticks = numericPath(payload, ["usage", "cost_in_usd_ticks"]);
+    emitXSentimentCall(
+      true,
+      inTok === null && outTok === null && ticks === null
+        ? undefined
+        : {
+            input_tokens: inTok ?? 0,
+            output_tokens: outTok ?? 0,
+            ...(ticks !== null ? { cost_usd: ticks / 1e10 } : {}),
+          },
+    );
 
     return {
       status: "ok",

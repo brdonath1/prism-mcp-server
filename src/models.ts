@@ -115,6 +115,9 @@ export const ADAPTIVE_THINKING_MODEL_IDS: readonly string[] = [
  *  cc_subprocess path (Sonnet 5 family; defaults to high on Sonnet 5.5). */
 export const MAX_EFFORT_MODEL_IDS: readonly string[] = ["claude-sonnet-5", "claude-sonnet-5-5"];
 
+/** Models whose documented default effort is `medium` (Opus 5.5). */
+export const MEDIUM_EFFORT_MODEL_IDS: readonly string[] = ["claude-opus-5-5"];
+
 /**
  * Derive a human display label from a model id — registry-coupled provenance
  * (brief-465 / SRV-89). The intelligence-brief prompt previously hardcoded
@@ -271,12 +274,19 @@ const MAX_NO_CREDIT_STEP =
  * number borrowed from a neighbouring column.
  */
 export const MODEL_CAPABILITIES: Record<string, ModelCapability> = {
-  // 5.5 rows carry ONLY the api cell (documented 1M context, 128K max output).
-  // No chat / claude_code cell: no statement or measurement about those
-  // surfaces exists for 5.5, and the guardrail forbids carrying the API figure
-  // across, so they resolve to the disclosed floor until evidence promotes them.
+  // 5.5 rows: chat + claude_code cells cite the paid-plans help article and
+  // code.claude.com model-config (1M); api cell is documented 1M / 128K output.
   "opus-5-5": {
     display: "Opus 5.5",
+    chat: { tokens: 1_000_000, source: "documented", as_of: "2026-12-14", ref: PAID_PLANS_REF },
+    claude_code: {
+      tokens: 1_000_000,
+      source: "documented",
+      as_of: "2026-12-14",
+      ref: PAID_PLANS_REF,
+      plan_note: MAX_NO_CREDIT_STEP,
+      note: "Also code.claude.com/docs/en/model-config.",
+    },
     api: {
       tokens: 1_000_000,
       source: "documented",
@@ -286,6 +296,15 @@ export const MODEL_CAPABILITIES: Record<string, ModelCapability> = {
   },
   "sonnet-5-5": {
     display: "Sonnet 5.5",
+    chat: { tokens: 1_000_000, source: "documented", as_of: "2026-12-14", ref: PAID_PLANS_REF },
+    claude_code: {
+      tokens: 1_000_000,
+      source: "documented",
+      as_of: "2026-12-14",
+      ref: PAID_PLANS_REF,
+      plan_note: MAX_NO_CREDIT_STEP,
+      note: "Also code.claude.com/docs/en/model-config.",
+    },
     api: {
       tokens: 1_000_000,
       source: "documented",

@@ -37,6 +37,9 @@ export interface LlmCallTelemetry {
   token_source: "usage" | "chars_estimate";
   /** Measured provider cost when the provider returned one; null otherwise. */
   measured_cost_usd?: number | null;
+  /** True when the provider reported no usage at all: cost is UNKNOWN (null,
+   *  "unpriced"), never a fabricated $0 from zero token counts. */
+  cost_unknown?: boolean;
   latency_ms: number;
   fallback_used: boolean;
   fallback_reason: LlmFallbackReason | null;
@@ -63,6 +66,9 @@ export function emitLlmCall(t: LlmCallTelemetry): void {
   if (typeof t.measured_cost_usd === "number" && Number.isFinite(t.measured_cost_usd)) {
     est_cost_usd = t.measured_cost_usd;
     cost_source = "provider_usage";
+  } else if (t.cost_unknown) {
+    est_cost_usd = null;
+    cost_source = "unpriced";
   } else {
     est_cost_usd = estimateCostUsd(t.model, t.input_tokens, t.output_tokens);
     cost_source = est_cost_usd === null ? "unpriced" : "price_table_estimate";

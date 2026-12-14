@@ -58,11 +58,11 @@
  *    $0.50; not modelled here) — https://docs.grok.com/developers/pricing
  *  - gemini-4-carbon $4/$20 — https://aistudio.google.com/docs/pricing
  *  - z-ai/glm-5.4 $1.4/$4.4 — OpenRouter public /api/v1/models (2026-12-14).
- *  - gpt-6.2-sol: NO sourced price exists in this repo, so it is intentionally
- *    unpriced (estimateCostUsd returns null); add a row when a source is cited.
+ *  - gpt-6.2-sol $2/$10 (developers.openai.com/api/docs/models/gpt-6.2-sol);
+ *    the higher >272K-input rate is unsourced, so those calls are unpriced.
  * Old rows are kept for history/telemetry of calls made on older ids.
  *
- * Models without a sourced price (e.g. grok-4.3, gpt-6.2-sol) intentionally have NO entry:
+ * Models without a sourced price (e.g. grok-4.3) intentionally have NO entry:
  * estimateCostUsd returns null rather than inventing a number.
  */
 
@@ -71,6 +71,16 @@ interface ModelPrice {
   input_per_mtok: number;
   /** USD per million output tokens. */
   output_per_mtok: number;
+  /**
+   * Long-context tier: when a request's input tokens are >= min_input_tokens
+   * the WHOLE request (input and output) is billed at `rate` instead. A null
+   * `rate` means the higher price is not sourced in this repo, so the estimate
+   * is unknown (null) rather than a fabricated lower number.
+   */
+  long_context?: {
+    min_input_tokens: number;
+    rate: { input_per_mtok: number; output_per_mtok: number } | null;
+  };
 }
 
 /**
@@ -81,7 +91,21 @@ interface ModelPrice {
 const MODEL_PRICE_TABLE: Record<string, ModelPrice> = {
   "claude-opus-5-5": { input_per_mtok: 4, output_per_mtok: 20 },
   "claude-sonnet-5-5": { input_per_mtok: 2, output_per_mtok: 10 },
-  "grok-4.7": { input_per_mtok: 2, output_per_mtok: 6 },
+  // docs.grok.com/developers/pricing: >=200k input tokens bills the whole
+  // request at $4/$12.
+  "grok-4.7": {
+    input_per_mtok: 2,
+    output_per_mtok: 6,
+    long_context: { min_input_tokens: 200_000, rate: { input_per_mtok: 4, output_per_mtok: 12 } },
+  },
+  // developers.openai.com/api/docs/models/gpt-6.2-sol: $2/$10 per MTok up to
+  // 272K input; a higher rate applies above 272K but is NOT sourced here, so
+  // such requests are unpriced (null) instead of under-estimated.
+  "gpt-6.2-sol": {
+    input_per_mtok: 2,
+    output_per_mtok: 10,
+    long_context: { min_input_tokens: 272_001, rate: null },
+  },
   "gemini-4-carbon": { input_per_mtok: 4, output_per_mtok: 20 },
   "z-ai/glm-5.4": { input_per_mtok: 1.4, output_per_mtok: 4.4 },
   "claude-opus-4-8": { input_per_mtok: 5, output_per_mtok: 25 },
@@ -120,9 +144,14 @@ export function estimateCostUsd(
     }
   }
   if (!match) return null;
+  let rate: { input_per_mtok: number; output_per_mtok: number } | null = match;
+  if (match.long_context && inputTokens >= match.long_context.min_input_tokens) {
+    rate = match.long_context.rate;
+  }
+  if (!rate) return null;
   const cost =
-    (inputTokens / 1_000_000) * match.input_per_mtok +
-    (outputTokens / 1_000_000) * match.output_per_mtok;
+    (inputTokens / 1_000_000) * rate.input_per_mtok +
+    (outputTokens / 1_000_000) * rate.output_per_mtok;
   // Round to 6 decimals — sub-microdollar noise is meaningless in logs.
   return Math.round(cost * 1_000_000) / 1_000_000;
 }

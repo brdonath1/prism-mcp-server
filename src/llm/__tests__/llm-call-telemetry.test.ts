@@ -62,13 +62,23 @@ describe("pricing — static list-price estimates", () => {
     }
   });
 
-  it("prices the 2026-12-14 pins from the sourced rows; gpt-6.2-sol stays unpriced", () => {
+  it("prices the 2026-12-14 pins from the sourced rows", () => {
     expect(estimateCostUsd("claude-opus-5-5", 1_000_000, 1_000_000)).toBe(24);
     expect(estimateCostUsd("claude-sonnet-5-5", 1_000_000, 1_000_000)).toBe(12);
-    expect(estimateCostUsd("grok-4.7", 1_000_000, 1_000_000)).toBe(8);
     expect(estimateCostUsd("gemini-4-carbon", 1_000_000, 1_000_000)).toBe(24);
     expect(estimateCostUsd("z-ai/glm-5.4", 1_000_000, 1_000_000)).toBe(5.8);
-    expect(estimateCostUsd("gpt-6.2-sol", 1_000, 1_000)).toBeNull();
+  });
+
+  it("grok-4.7 bills the WHOLE request at $4/$12 from 200k input tokens, $2/$6 below", () => {
+    expect(estimateCostUsd("grok-4.7", 199_999, 1_000_000)).toBe(6.399998);
+    expect(estimateCostUsd("grok-4.7", 200_000, 1_000_000)).toBe(12.8);
+    expect(estimateCostUsd("grok-4.7", 1_000_000, 1_000_000)).toBe(16);
+  });
+
+  it("gpt-6.2-sol is $2/$10 up to 272K input; above that the unsourced higher rate yields null", () => {
+    expect(estimateCostUsd("gpt-6.2-sol", 1_000_000, 1_000_000)).toBeNull();
+    expect(estimateCostUsd("gpt-6.2-sol", 272_000, 100_000)).toBe(1.544);
+    expect(estimateCostUsd("gpt-6.2-sol", 272_001, 0)).toBeNull();
   });
 
   it("does not let the Cerebras gpt-oss row collide with the gpt-5.5 prefix", () => {
@@ -106,6 +116,19 @@ describe("emitLlmCall — one structured line, cost-source resolution", () => {
     expect(lines.length).toBeGreaterThan(0);
     return lines[lines.length - 1];
   }
+
+  it("cost_unknown reports null/unpriced instead of a fabricated $0; measured cost wins", () => {
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const base = {
+      call_site: "x_sentiment", provider: "xai", model: "grok-4.7", transport: "xai_responses",
+      success: true, input_tokens: 0, output_tokens: 0, token_source: "usage" as const,
+      latency_ms: 1, fallback_used: false, fallback_reason: null,
+    };
+    emitLlmCall({ ...base, cost_unknown: true });
+    expect(lastLlmCall(spy)).toMatchObject({ est_cost_usd: null, cost_source: "unpriced" });
+    emitLlmCall({ ...base, measured_cost_usd: 123_456_789 / 1e10 });
+    expect(lastLlmCall(spy)).toMatchObject({ est_cost_usd: 0.0123456789, cost_source: "provider_usage" });
+  });
 
   it("prefers the provider-measured cost (cost_source=provider_usage)", () => {
     const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);

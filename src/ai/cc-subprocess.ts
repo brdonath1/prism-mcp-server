@@ -84,7 +84,7 @@ import {
   findClaudeExecutable,
 } from "../claude-code/client.js";
 import { logger } from "../utils/logger.js";
-import { ADAPTIVE_THINKING_MODEL_IDS, MAX_EFFORT_MODEL_IDS } from "../models.js";
+import { ADAPTIVE_THINKING_MODEL_IDS, MAX_EFFORT_MODEL_IDS, MEDIUM_EFFORT_MODEL_IDS } from "../models.js";
 import type { SynthesisOutcome } from "./client.js";
 
 /**
@@ -101,8 +101,11 @@ function isAdaptiveThinkingModel(model: string): boolean {
   return ADAPTIVE_THINKING_MODEL_IDS.includes(normalizeId(model));
 }
 
-export function ccSubprocessEffortForModel(model: string): "high" | "max" {
-  return MAX_EFFORT_MODEL_IDS.includes(normalizeId(model)) ? "max" : "high";
+export function ccSubprocessEffortForModel(model: string): "medium" | "high" | "max" {
+  const id = normalizeId(model);
+  if (MAX_EFFORT_MODEL_IDS.includes(id)) return "max";
+  if (MEDIUM_EFFORT_MODEL_IDS.includes(id)) return "medium";
+  return "high";
 }
 
 /**
