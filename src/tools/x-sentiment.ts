@@ -9,9 +9,10 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { MCP_SAFE_TIMEOUT } from "../config.js";
 import { emitLlmCall } from "../llm/llm-call-telemetry.js";
+import { resolveUsageCost } from "../llm/usage-cost.js";
 
 const XAI_RESPONSES_URL = "https://api.x.ai/v1/responses";
-const DEFAULT_MODEL = "grok-4.3";
+const DEFAULT_MODEL = "grok-4.7";
 const SENTIMENT_LABELS = [
   "positive",
   "neutral",
@@ -129,20 +130,24 @@ export async function analyzeXSentiment({
   // unavailable paths above, where no invocation happens). Aggregate counts
   // and latency only; no payload content.
   const invocationStart = Date.now();
-  const emitXSentimentCall = (
-    success: boolean,
-    usage?: { input_tokens: number; output_tokens: number },
-  ): void => {
+  // Provider-reported usage, extracted right after the body is decoded so the
+  // HTTP-error and processing-exception paths carry it into telemetry too.
+  let reported: { input: number | null; output: number | null; ticks: number | null } | null = null;
+  const emitXSentimentCall = (success: boolean): void => {
+    const resolved = resolveUsageCost({ input: reported?.input, output: reported?.output, ticks: reported?.ticks });
     emitLlmCall({
       call_site: "x_sentiment",
       provider: "xai",
       model,
       transport: "xai_responses",
       success,
-      input_tokens: usage?.input_tokens ?? 0,
-      output_tokens: usage?.output_tokens ?? 0,
+      input_tokens: resolved.input_tokens,
+      output_tokens: resolved.output_tokens,
       token_source: "usage",
-      measured_cost_usd: null,
+      // Shared precedence (src/llm/usage-cost.ts): measured cost, else table
+      // estimate only with both counts, else unknown.
+      measured_cost_usd: resolved.cost_usd,
+      cost_unknown: resolved.cost_unknown,
       latency_ms: Date.now() - invocationStart,
       fallback_used: false,
       fallback_reason: null,
@@ -184,6 +189,11 @@ export async function analyzeXSentiment({
       }),
     });
     const payload = await safeJson(response);
+    reported = {
+      input: numericPath(payload, ["usage", "input_tokens"]),
+      output: numericPath(payload, ["usage", "output_tokens"]),
+      ticks: numericPath(payload, ["usage", "cost_in_usd_ticks"]),
+    };
     if (!response.ok) {
       emitXSentimentCall(false);
       return providerError(model, `xAI HTTP ${response.status}`);
@@ -204,10 +214,7 @@ export async function analyzeXSentiment({
       .map((value) => pickEnum(value, CAVEAT_LABELS, null))
       .filter((value): value is CaveatLabel => value !== null);
 
-    emitXSentimentCall(true, {
-      input_tokens: numericPath(payload, ["usage", "input_tokens"]) ?? 0,
-      output_tokens: numericPath(payload, ["usage", "output_tokens"]) ?? 0,
-    });
+    emitXSentimentCall(true);
 
     return {
       status: "ok",

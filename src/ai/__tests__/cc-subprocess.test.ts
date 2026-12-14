@@ -40,7 +40,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
   }),
 }));
 
-import { synthesizeViaCcSubprocess } from "../cc-subprocess.js";
+import { synthesizeViaCcSubprocess, ccSubprocessEffortForModel } from "../cc-subprocess.js";
 import { RECOMMENDATION_MODELS } from "../../models.js";
 
 beforeEach(() => {
@@ -90,6 +90,30 @@ describe("synthesizeViaCcSubprocess — wrapper behavior", () => {
 
     expect(capturedQueryOptions?.thinking).toBeUndefined();
     expect(capturedQueryOptions?.effort).toBe("high");
+  });
+
+  it("per-model default effort: Opus 5.5 medium, Sonnet 5/5.5 max, others high; SYNTHESIS_EFFORT still overrides", async () => {
+    expect(ccSubprocessEffortForModel("claude-opus-5-5")).toBe("medium");
+    expect(ccSubprocessEffortForModel("claude-sonnet-5-5")).toBe("max");
+    expect(ccSubprocessEffortForModel("claude-sonnet-5")).toBe("max");
+    expect(ccSubprocessEffortForModel("claude-sonnet-4-6")).toBe("high");
+    await synthesizeViaCcSubprocess("sys", "user", "claude-opus-5-5");
+    expect((capturedQueryOptions as Record<string, unknown>).effort).toBe("medium");
+    vi.stubEnv("SYNTHESIS_EFFORT", "max");
+    await synthesizeViaCcSubprocess("sys", "user", "claude-opus-5-5");
+    expect((capturedQueryOptions as Record<string, unknown>).effort).toBe("max");
+  });
+
+  it("test 2a-5.5: forwards adaptive thinking for Sonnet 5.5 and Opus 5.5 and never sends disabled/budget", async () => {
+    for (const model of ["claude-sonnet-5-5", "claude-opus-5-5"]) {
+      await synthesizeViaCcSubprocess("sys", "user", model, undefined, undefined, true);
+      const opts = capturedQueryOptions as Record<string, unknown>;
+      expect(opts.thinking).toEqual({ type: "adaptive" });
+      expect(JSON.stringify(opts)).not.toMatch(/disabled|budget_tokens|temperature|top_p|top_k/);
+      await synthesizeViaCcSubprocess("sys", "user", model, undefined, undefined, false);
+      // thinking off => the field is OMITTED (these models 400 on {type:"disabled"}).
+      expect((capturedQueryOptions as Record<string, unknown>).thinking).toBeUndefined();
+    }
   });
 
   it("test 2a: forwards adaptive thinking and max effort for explicit Sonnet 5", async () => {

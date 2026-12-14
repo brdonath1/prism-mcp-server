@@ -221,6 +221,7 @@ export async function synthesize(
     fallback_used: false,
     fallback_reason: null,
     measured_cost_usd: null,
+    cost_unknown: false,
   };
 
   const outcome = await synthesizeChain(
@@ -255,6 +256,7 @@ export async function synthesize(
         : 0,
     token_source: haveUsage ? "usage" : "chars_estimate",
     measured_cost_usd: chain.measured_cost_usd,
+    cost_unknown: chain.cost_unknown,
     latency_ms: Date.now() - startedAt,
     fallback_used: chain.fallback_used,
     fallback_reason: chain.fallback_reason,
@@ -285,6 +287,8 @@ interface SynthesisChainState {
   fallback_reason: LlmFallbackReason | null;
   /** Provider-measured cost captured when the serving hop returned one. */
   measured_cost_usd: number | null;
+  /** Serving provider reported neither a cost nor both token counts. */
+  cost_unknown: boolean;
 }
 
 /** Provider label for a serving transport: non-Anthropic transports carry the
@@ -364,6 +368,7 @@ async function synthesizeChain(
           : ({ ok: true } as const);
       if (gate.ok) {
         chain.measured_cost_usd = providerOutcome.cost_usd ?? null;
+        chain.cost_unknown = providerOutcome.cost_unknown ?? false;
         logger.info("Synthesis provider call complete", {
           provider: routeDecision.provider,
           model: providerOutcome.model,

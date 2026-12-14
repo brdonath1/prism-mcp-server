@@ -240,6 +240,17 @@ describe("normalizeModelKey", () => {
     expect(resolveContextWindow("sonnet-5", "chat", AT_SEED).tokens).toBe(1_000_000);
   });
 
+  it("5.5 models: documented 1M on chat, claude_code and api", () => {
+    for (const [id, key] of [["claude-opus-5-5", "opus-5-5"], ["claude-sonnet-5-5", "sonnet-5-5"], ["opus-5-5", "opus-5-5"], ["Sonnet 5.5", "sonnet-5-5"]] as const) {
+      for (const surface of ["chat", "claude_code", "api"] as const) {
+        const r = resolveContextWindow(id, surface, AT_SEED);
+        expect(r.matched).toBe(key);
+        expect(r.tokens).toBe(1_000_000);
+        expect(r.source).toBe("documented");
+      }
+    }
+  });
+
   it.each([
     ["claude-fable-5-1", "canonical API id"],
     ["fable-5-1", "registry key form"],

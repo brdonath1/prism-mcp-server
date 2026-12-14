@@ -19,7 +19,9 @@ export type RouteProviderId = LlmProviderId | "none";
 
 export type LlmActivationStatus =
   | "active_when_present"
-  | "active_when_configured";
+  | "active_when_configured"
+  /** Provider/model no longer served; routing refuses it (2026-12-14, cerebras). */
+  | "retired";
 
 export type LlmTransport =
   | "advisory_env_override"

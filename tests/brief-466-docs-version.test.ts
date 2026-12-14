@@ -109,7 +109,7 @@ describe("SRV-95 — .env.example documents synthesis env vars", () => {
     expect(envExample).toContain("LLM_ROUTING_X_SENTIMENT_ENABLED=false");
     expect(envExample).toContain("LLM_ROUTING_ALLOWED_PROVIDERS=anthropic");
     expect(envExample).toContain("LLM_ROUTING_CC_DISPATCH_PROVIDER=anthropic");
-    expect(envExample).toContain("LLM_ROUTING_OPENAI_MODEL=gpt-5.5");
+    expect(envExample).toContain("LLM_ROUTING_OPENAI_MODEL=gpt-6.2-sol");
     expect(envExample).not.toMatch(/sk-|ghp_|xox|BEGIN .*PRIVATE/);
   });
 });

@@ -5,6 +5,7 @@ import {
   resolveOpenrouterReasoningParam,
 } from "./openrouter.js";
 import { getProviderRegistry } from "./provider-registry.js";
+import { resolveUsageCost } from "./usage-cost.js";
 import type { LlmProviderId, LlmTransport, RouteDecision, RoutingEnv } from "./route-types.js";
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
@@ -34,6 +35,8 @@ export interface ProviderSynthesisResult {
    *  one (OpenRouter `usage.cost` with `usage: { include: true }`). Absent →
    *  LLM_CALL falls back to the static price-table estimate. */
   cost_usd?: number | null;
+  /** True when the provider reported neither a cost nor both token counts. */
+  cost_unknown?: boolean;
 }
 
 export interface ProviderSynthesisError {
@@ -192,11 +195,18 @@ async function callResponsesApi(params: ProviderCallParams): Promise<ProviderSyn
   if (!content) return emptyProviderResponse(params.decision.model);
 
   const usage = recordValue(payload, "usage");
+  const usageCost = resolveUsageCost({
+    input: numericValue(usage, "input_tokens"),
+    output: numericValue(usage, "output_tokens"),
+    ticks: numericValue(usage, "cost_in_usd_ticks"),
+  });
   return {
     success: true,
     content,
-    input_tokens: numericValue(usage, "input_tokens") ?? 0,
-    output_tokens: numericValue(usage, "output_tokens") ?? 0,
+    input_tokens: usageCost.input_tokens,
+    output_tokens: usageCost.output_tokens,
+    cost_usd: usageCost.cost_usd,
+    cost_unknown: usageCost.cost_unknown,
     model: params.decision.model,
     transport: params.decision.transport as ProviderSynthesisResult["transport"],
     stop_reason: stringValue(payload, "status") ?? null,
@@ -320,11 +330,20 @@ async function callGeminiGenerateContent(
   if (!content) return emptyProviderResponse(params.decision.model);
 
   const usage = recordValue(payload, "usageMetadata");
+  // thoughtsTokenCount is billable output (thinking) and is reported separately
+  // from candidatesTokenCount; add it so the estimate is not understated.
+  const candidates = numericValue(usage, "candidatesTokenCount");
+  const thoughts = numericValue(usage, "thoughtsTokenCount");
+  const usageCost = resolveUsageCost({
+    input: numericValue(usage, "promptTokenCount"),
+    output: candidates === null ? null : candidates + (thoughts ?? 0),
+  });
   return {
     success: true,
     content,
-    input_tokens: numericValue(usage, "promptTokenCount") ?? 0,
-    output_tokens: numericValue(usage, "candidatesTokenCount") ?? 0,
+    input_tokens: usageCost.input_tokens,
+    output_tokens: usageCost.output_tokens,
+    cost_unknown: usageCost.cost_unknown,
     model: params.decision.model,
     transport: "gemini_generate_content",
     stop_reason: finishReason ?? null,

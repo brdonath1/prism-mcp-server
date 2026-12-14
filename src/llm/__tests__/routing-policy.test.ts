@@ -60,7 +60,7 @@ describe("LLM routing policy", () => {
       },
     )).toMatchObject({
       provider: "openai",
-      model: "gpt-5.5",
+      model: "gpt-6.2-sol",
       transport: "openai_responses",
       authEnvVar: "OPENAI_API_KEY",
       liveInvocationAllowed: true,
@@ -80,7 +80,7 @@ describe("LLM routing policy", () => {
       },
     )).toMatchObject({
       provider: "gemini",
-      model: "gemini-3.1-pro-preview",
+      model: "gemini-4-carbon",
       transport: "gemini_generate_content",
       authEnvVar: "GEMINI_API_KEY",
       liveInvocationAllowed: false,
@@ -183,42 +183,29 @@ describe("S208 -- cerebras is registered but inert until explicitly allowed", ()
     }
   });
 
-  it("refuses live invocation when cerebras is requested but absent from the allow-list", () => {
-    expect(resolveRoute(
-      { surface: "synthesis_brief", taskClass: "synthesis-brief" },
-      {
-        LLM_ROUTING_ENABLED: "true",
-        LLM_ROUTING_DRY_RUN: "false",
-        LLM_ROUTING_SYNTHESIS_BRIEF_PROVIDER: "cerebras",
-        CEREBRAS_API_KEY: "cerebras-test-key",
-      },
-    )).toMatchObject({
-      provider: "cerebras",
-      model: "zai-glm-4.7",
-      transport: "openai_compatible_chat",
-      authEnvVar: "CEREBRAS_API_KEY",
-      liveInvocationAllowed: false,
-      reason: "provider-not-allowed",
-      fallbackChain: ["cerebras", "anthropic"],
-    });
-  });
-
-  it("still refuses when other providers are allowed but cerebras is not", () => {
-    for (const allowed of ["anthropic", "anthropic,openai,deepseek", "openrouter"]) {
-      expect(resolveRoute(
-        { surface: "synthesis_pdu", taskClass: "synthesis-pdu" },
-        {
-          LLM_ROUTING_ENABLED: "true",
-          LLM_ROUTING_DRY_RUN: "false",
-          LLM_ROUTING_ALLOWED_PROVIDERS: allowed,
-          LLM_ROUTING_SYNTHESIS_PDU_PROVIDER: "cerebras",
-          CEREBRAS_API_KEY: "cerebras-test-key",
-        },
-      )).toMatchObject({
-        provider: "cerebras",
-        liveInvocationAllowed: false,
-        reason: "provider-not-allowed",
-      });
+  // RETIRED 2026-12-14: zai-glm-4.7 left the Cerebras catalog with no same-tier
+  // successor, so routing refuses cerebras however it is requested/allowed.
+  it("refuses a retired cerebras provider in every configuration, falling back to Anthropic", () => {
+    for (const allowed of [undefined, "anthropic", "anthropic,cerebras", "openrouter"]) {
+      for (const model of [undefined, "gpt-oss-120b"]) {
+        const decision = resolveRoute(
+          { surface: "synthesis_draft", taskClass: "synthesis-draft" },
+          {
+            LLM_ROUTING_ENABLED: "true",
+            LLM_ROUTING_DRY_RUN: "false",
+            ...(allowed ? { LLM_ROUTING_ALLOWED_PROVIDERS: allowed } : {}),
+            LLM_ROUTING_SYNTHESIS_DRAFT_PROVIDER: "cerebras",
+            ...(model ? { LLM_ROUTING_CEREBRAS_MODEL: model } : {}),
+            CEREBRAS_API_KEY: "cerebras-test-key",
+          },
+        );
+        expect(decision).toMatchObject({
+          provider: "anthropic",
+          liveInvocationAllowed: false,
+          reason: "activation-not-authorized",
+        });
+        expect(decision.authEnvVar).not.toBe("CEREBRAS_API_KEY");
+      }
     }
   });
 
@@ -239,42 +226,5 @@ describe("S208 -- cerebras is registered but inert until explicitly allowed", ()
       liveInvocationAllowed: false,
       reason: "activation-not-authorized",
     });
-  });
-
-  it("authorizes a live cerebras route only once the operator adds it to the allow-list", () => {
-    expect(resolveRoute(
-      { surface: "synthesis_draft", taskClass: "synthesis-draft" },
-      {
-        LLM_ROUTING_ENABLED: "true",
-        LLM_ROUTING_DRY_RUN: "false",
-        LLM_ROUTING_ALLOWED_PROVIDERS: "anthropic,cerebras",
-        LLM_ROUTING_SYNTHESIS_DRAFT_PROVIDER: "cerebras",
-        CEREBRAS_API_KEY: "cerebras-test-key",
-      },
-    )).toMatchObject({
-      provider: "cerebras",
-      model: "zai-glm-4.7",
-      transport: "openai_compatible_chat",
-      authEnvVar: "CEREBRAS_API_KEY",
-      qualityTier: "mechanical-cost",
-      liveInvocationAllowed: true,
-      reason: "live-provider-route",
-    });
-  });
-
-  it("honors LLM_ROUTING_CEREBRAS_MODEL for the account's alternate models", () => {
-    for (const model of ["gpt-oss-120b", "gemma-4-31b"]) {
-      expect(resolveRoute(
-        { surface: "synthesis_brief", taskClass: "synthesis-brief" },
-        {
-          LLM_ROUTING_ENABLED: "true",
-          LLM_ROUTING_DRY_RUN: "false",
-          LLM_ROUTING_ALLOWED_PROVIDERS: "anthropic,cerebras",
-          LLM_ROUTING_SYNTHESIS_BRIEF_PROVIDER: "cerebras",
-          LLM_ROUTING_CEREBRAS_MODEL: model,
-          CEREBRAS_API_KEY: "cerebras-test-key",
-        },
-      )).toMatchObject({ provider: "cerebras", model });
-    }
   });
 });
