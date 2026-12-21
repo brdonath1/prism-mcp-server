@@ -53,7 +53,8 @@
  *  - gemma-4-31b: UNVERIFIED midpoint $0.20/$0.60 (assumed range
  *    $0.10-0.35 / $0.30-1.00). Smallest of the three.
  * Added as of 2026-12-14 (operator-supplied list prices, sources named per row):
- *  - claude-opus-5-5 $4/$20, claude-sonnet-5-5 $2/$10 (Anthropic list prices).
+ *  - claude-opus-5-6 / claude-opus-5-5 $4/$20, claude-sonnet-5-6 / claude-sonnet-5-5
+ *    $2/$10 (Anthropic list prices; 5.6 released 2026-12-21, same prices as 5.5).
  *  - grok-4.7 $2.00/$6.00 input/output at the <200k-token tier (cached input
  *    $0.50; not modelled here) — https://docs.grok.com/developers/pricing
  *  - gemini-4-carbon $4/$20 — https://aistudio.google.com/docs/pricing
@@ -89,6 +90,8 @@ interface ModelPrice {
  * base model.
  */
 const MODEL_PRICE_TABLE: Record<string, ModelPrice> = {
+  "claude-opus-5-6": { input_per_mtok: 4, output_per_mtok: 20 },
+  "claude-sonnet-5-6": { input_per_mtok: 2, output_per_mtok: 10 },
   "claude-opus-5-5": { input_per_mtok: 4, output_per_mtok: 20 },
   "claude-sonnet-5-5": { input_per_mtok: 2, output_per_mtok: 10 },
   // docs.grok.com/developers/pricing: >=200k input tokens bills the whole

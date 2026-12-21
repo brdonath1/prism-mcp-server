@@ -1,10 +1,11 @@
 # Model Bump SOP — the canonical fleet migration procedure (D-254)
 
-> **Current pins** (2026-12-14): the operator adopted the 5.5 generation, so
-> repo-visible defaults are Claude Opus 5.5 (`claude-opus-5-5`) for
-> reasoning/mixed recommendation, synthesis and `cc_dispatch`, and Claude
-> Sonnet 5.5 (`claude-sonnet-5-5`) for executional. The Claude Code CLI must be
-> >= 2.1.280 for these ids (`@anthropic-ai/claude-code` is pinned in
+> **Current pins** (2026-12-21): repo-visible defaults moved from the 5.5 to the
+> 5.6 generation: Claude Opus 5.6 (`claude-opus-5-6`) for reasoning/mixed
+> recommendation, synthesis and `cc_dispatch`, and Claude Sonnet 5.6
+> (`claude-sonnet-5-6`) for executional. The 5.5 ids stay in the allowlists and
+> pricing so env overrides still naming them work. The Claude Code CLI must be
+> >= 2.1.354 for the 5.6 ids (`@anthropic-ai/claude-code` is pinned in
 > `package.json`; `findClaudeExecutable` prefers `node_modules/.bin/claude`).
 > This document is the checklist
 > for the NEXT bump. The guiding invariant: **inside this repo, a model
@@ -32,7 +33,7 @@ needs the same explicit operator adoption (§5). The 5.5 `MODEL_CAPABILITIES`
 rows carry documented 1M cells on all three surfaces: chat and `claude_code`
 cite the paid-plans help article and code.claude.com model-config; `api` is 1M
 context with a 128K max output. The cc_subprocess default effort is `max` for
-Sonnet 5 / 5.5, `medium` for Opus 5.5 (its documented default) and `high`
+Sonnet 5 / 5.5 / 5.6 (Sonnet 5.6's own default dropped to `medium`, so effort is set explicitly), `medium` for Opus 5.5 / 5.6 and `high`
 otherwise; `SYNTHESIS_EFFORT` overrides all of them.
 
 **`MODEL_CAPABILITIES` maintenance guardrail.** A model bump that skips this

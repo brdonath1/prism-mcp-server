@@ -417,7 +417,7 @@ describe("parsePersistedRecommendation", () => {
     // handoffs track reviewed model migrations without rewriting history.
     expect(result?.model).toBe(RECOMMENDATION_MODELS.reasoning_heavy.code);
     expect(result?.thinking).toBe("adaptive-on");
-    expect(result?.display).toBe("Opus 5.5 · Adaptive on");
+    expect(result?.display).toBe("Opus 5.6 · Adaptive on");
     expect(result?.rationale).toBe("Queue includes design / multi-doc investigation");
     expect(result?.scores).toEqual({ reasoning_heavy: 0, executional: 0 });
   });
@@ -482,7 +482,7 @@ describe("parsePersistedRecommendation", () => {
     const result = parsePersistedRecommendation(block);
     expect(result).not.toBeNull();
     expect(result?.category).toBe("reasoning_heavy");
-    expect(result?.display).toBe("Opus 5.5 · Adaptive on");
+    expect(result?.display).toBe("Opus 5.6 · Adaptive on");
     expect(result?.rationale).toBe("spaced rationale");
   });
 });
