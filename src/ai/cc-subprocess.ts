@@ -67,7 +67,7 @@
  *
  * Legacy Sonnet 4.6[1m] keeps the D-206 safety posture: adaptive thinking is
  * disabled on the Agent SDK OAuth path because that combination was unverified
- * and caused timeout risk. Explicit Sonnet 5 / Sonnet 5.5 / Opus 5.5 routing is the reviewed exception:
+ * and caused timeout risk. Explicit Sonnet 5 / 5.5 / 5.6 and Opus 5.5 / 5.6 routing is the reviewed exception:
  * when the caller requests thinking and the model id is in ADAPTIVE_THINKING_MODEL_IDS, this
  * wrapper passes adaptive thinking (and max effort for the Sonnet 5 family)
  * through to the SDK. The 5.5 models 400 on `thinking: {type: "disabled"}` and
@@ -96,7 +96,7 @@ function normalizeId(model: string): string {
   return model.trim().replace(/\[1m\]$/, "").toLowerCase();
 }
 
-/** Models allowed to receive adaptive thinking (Sonnet 5 / Sonnet 5.5 / Opus 5.5). */
+/** Models allowed to receive adaptive thinking (Sonnet 5 / 5.5 / 5.6 and Opus 5.5 / 5.6). */
 function isAdaptiveThinkingModel(model: string): boolean {
   return ADAPTIVE_THINKING_MODEL_IDS.includes(normalizeId(model));
 }

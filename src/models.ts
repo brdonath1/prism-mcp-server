@@ -69,22 +69,26 @@
  * Sonnet 5.5. This replaces the earlier 2026-08-14 hold (S203 F-B9) that kept
  * the recommendation a generation behind MODEL_CAPABILITIES. Bumps stay
  * human-merged per docs/model-bump.md §1.
+ *
+ * 2026-12-21: Opus 5.6 / Sonnet 5.6 released (same list prices, 1M context,
+ * 128K output); defaults moved to them. The 5.5 ids stay in the allowlists
+ * below so production env overrides that still name them keep working.
  * ──────────────────────────────────────────────────────────────────────────
  */
 export const RECOMMENDATION_MODELS = {
-  reasoning_heavy: { code: "opus-5-5", display: "Opus 5.5", id: "claude-opus-5-5" },
-  mixed: { code: "opus-5-5", display: "Opus 5.5", id: "claude-opus-5-5" },
-  executional: { code: "sonnet-5-5", display: "Sonnet 5.5", id: "claude-sonnet-5-5" },
+  reasoning_heavy: { code: "opus-5-6", display: "Opus 5.6", id: "claude-opus-5-6" },
+  mixed: { code: "opus-5-6", display: "Opus 5.6", id: "claude-opus-5-6" },
+  executional: { code: "sonnet-5-6", display: "Sonnet 5.6", id: "claude-sonnet-5-6" },
 } as const;
 
 /**
  * Model the server calls for background synthesis (intelligence-brief +
  * pending-doc-updates). This is an API model id. Overridable per deployment
- * via the SYNTHESIS_MODEL env var (see config.ts). Pinned to Opus 5.5 (operator
- * adoption 2026-12-14). Production merge/deploy and Railway env adoption remain
+ * via the SYNTHESIS_MODEL env var (see config.ts). Pinned to Opus 5.6 (default
+ * moved 2026-12-21; 5.5 stays valid for env overrides). Production merge/deploy and Railway env adoption remain
  * gated by the model bump SOP's availability and cost checks.
  */
-export const SYNTHESIS_MODEL_ID = "claude-opus-5-5";
+export const SYNTHESIS_MODEL_ID = "claude-opus-5-6";
 
 /**
  * Default model for Claude Code dispatches (cc_dispatch / cc_status), sent to
@@ -94,13 +98,13 @@ export const SYNTHESIS_MODEL_ID = "claude-opus-5-5";
  * config.ts; pinning the full id keeps every server-side model default in
  * this file's single edit block.
  */
-export const CC_DISPATCH_MODEL_ID = "claude-opus-5-5";
+export const CC_DISPATCH_MODEL_ID = "claude-opus-5-6";
 
 /**
  * Model ids for which the cc_subprocess synthesis wrapper may forward adaptive
  * thinking (D-206 keeps legacy Sonnet 4.x off it). Includes the previous
- * Sonnet 5 id so existing env pins keep their behaviour. Opus 5.5 and Sonnet
- * 5.5 reject `thinking: {type:"disabled"}` / `budget_tokens` with HTTP 400 and
+ * Sonnet 5 id so existing env pins keep their behaviour. Opus 5.5/5.6 and Sonnet
+ * 5.5/5.6 reject `thinking: {type:"disabled"}` / `budget_tokens` with HTTP 400 and
  * accept neither temperature, top_p nor top_k, so the wrapper must only ever
  * send `{type:"adaptive"}` or omit the field. Lives here so pin literals stay
  * out of src/ai (docs/model-bump.md pin audit).
@@ -109,14 +113,20 @@ export const ADAPTIVE_THINKING_MODEL_IDS: readonly string[] = [
   "claude-sonnet-5",
   "claude-sonnet-5-5",
   "claude-opus-5-5",
+  "claude-sonnet-5-6",
+  "claude-opus-5-6",
 ];
 
 /** Subset of ADAPTIVE_THINKING_MODEL_IDS that runs at `max` effort on the
- *  cc_subprocess path (Sonnet 5 family; defaults to high on Sonnet 5.5). */
-export const MAX_EFFORT_MODEL_IDS: readonly string[] = ["claude-sonnet-5", "claude-sonnet-5-5"];
+ *  cc_subprocess path (Sonnet 5 family; Sonnet 5.5 defaulted to high and 5.6 defaults to medium, so effort is always set explicitly). */
+export const MAX_EFFORT_MODEL_IDS: readonly string[] = [
+  "claude-sonnet-5",
+  "claude-sonnet-5-5",
+  "claude-sonnet-5-6",
+];
 
-/** Models whose documented default effort is `medium` (Opus 5.5). */
-export const MEDIUM_EFFORT_MODEL_IDS: readonly string[] = ["claude-opus-5-5"];
+/** Models whose documented default effort is `medium` (Opus 5.5 / 5.6). */
+export const MEDIUM_EFFORT_MODEL_IDS: readonly string[] = ["claude-opus-5-5", "claude-opus-5-6"];
 
 /**
  * Derive a human display label from a model id — registry-coupled provenance
@@ -274,8 +284,45 @@ const MAX_NO_CREDIT_STEP =
  * number borrowed from a neighbouring column.
  */
 export const MODEL_CAPABILITIES: Record<string, ModelCapability> = {
+  // 5.6 rows precede the 5.5 rows (same shape; released 2026-12-21).
   // 5.5 rows: chat + claude_code cells cite the paid-plans help article and
   // code.claude.com model-config (1M); api cell is documented 1M / 128K output.
+  "opus-5-6": {
+    display: "Opus 5.6",
+    chat: { tokens: 1_000_000, source: "documented", as_of: "2026-12-21", ref: PAID_PLANS_REF },
+    claude_code: {
+      tokens: 1_000_000,
+      source: "documented",
+      as_of: "2026-12-21",
+      ref: PAID_PLANS_REF,
+      plan_note: MAX_NO_CREDIT_STEP,
+      note: "Also code.claude.com/docs/en/model-config.",
+    },
+    api: {
+      tokens: 1_000_000,
+      source: "documented",
+      as_of: "2026-12-21",
+      note: "API context 1M, max output 128K (Anthropic models overview, 2026-12-21).",
+    },
+  },
+  "sonnet-5-6": {
+    display: "Sonnet 5.6",
+    chat: { tokens: 1_000_000, source: "documented", as_of: "2026-12-21", ref: PAID_PLANS_REF },
+    claude_code: {
+      tokens: 1_000_000,
+      source: "documented",
+      as_of: "2026-12-21",
+      ref: PAID_PLANS_REF,
+      plan_note: MAX_NO_CREDIT_STEP,
+      note: "Also code.claude.com/docs/en/model-config.",
+    },
+    api: {
+      tokens: 1_000_000,
+      source: "documented",
+      as_of: "2026-12-21",
+      note: "API context 1M, max output 128K (Anthropic models overview, 2026-12-21).",
+    },
+  },
   "opus-5-5": {
     display: "Opus 5.5",
     chat: { tokens: 1_000_000, source: "documented", as_of: "2026-12-14", ref: PAID_PLANS_REF },

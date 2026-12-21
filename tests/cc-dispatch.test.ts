@@ -133,9 +133,9 @@ describe("cc_dispatch — synchronous query mode", () => {
     const sdkArgs = mockDispatchTask.mock.calls[0][0];
     expect(sdkArgs.allowedTools).toEqual(["Read", "Glob", "Grep"]);
     expect(sdkArgs.workingDirectory).toBe("/tmp/cc-test-workdir");
-    expect(CC_DISPATCH_MODEL_ID).toBe("claude-opus-5-5");
-    expect(CC_DISPATCH_MODEL).toBe("claude-opus-5-5");
-    expect(sdkArgs.model).toBe("claude-opus-5-5");
+    expect(CC_DISPATCH_MODEL_ID).toBe("claude-opus-5-6");
+    expect(CC_DISPATCH_MODEL).toBe("claude-opus-5-6");
+    expect(sdkArgs.model).toBe("claude-opus-5-6");
 
     // Both initial + final records were persisted.
     expect(mockWriteRecord).toHaveBeenCalledTimes(2);

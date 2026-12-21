@@ -95,6 +95,8 @@ describe("synthesizeViaCcSubprocess — wrapper behavior", () => {
   it("per-model default effort: Opus 5.5 medium, Sonnet 5/5.5 max, others high; SYNTHESIS_EFFORT still overrides", async () => {
     expect(ccSubprocessEffortForModel("claude-opus-5-5")).toBe("medium");
     expect(ccSubprocessEffortForModel("claude-sonnet-5-5")).toBe("max");
+    expect(ccSubprocessEffortForModel("claude-opus-5-6")).toBe("medium");
+    expect(ccSubprocessEffortForModel("claude-sonnet-5-6")).toBe("max");
     expect(ccSubprocessEffortForModel("claude-sonnet-5")).toBe("max");
     expect(ccSubprocessEffortForModel("claude-sonnet-4-6")).toBe("high");
     await synthesizeViaCcSubprocess("sys", "user", "claude-opus-5-5");
@@ -105,7 +107,7 @@ describe("synthesizeViaCcSubprocess — wrapper behavior", () => {
   });
 
   it("test 2a-5.5: forwards adaptive thinking for Sonnet 5.5 and Opus 5.5 and never sends disabled/budget", async () => {
-    for (const model of ["claude-sonnet-5-5", "claude-opus-5-5"]) {
+    for (const model of ["claude-sonnet-5-5", "claude-opus-5-5", "claude-sonnet-5-6", "claude-opus-5-6"]) {
       await synthesizeViaCcSubprocess("sys", "user", model, undefined, undefined, true);
       const opts = capturedQueryOptions as Record<string, unknown>;
       expect(opts.thinking).toEqual({ type: "adaptive" });

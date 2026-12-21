@@ -65,6 +65,8 @@ describe("pricing — static list-price estimates", () => {
   it("prices the 2026-12-14 pins from the sourced rows", () => {
     expect(estimateCostUsd("claude-opus-5-5", 1_000_000, 1_000_000)).toBe(24);
     expect(estimateCostUsd("claude-sonnet-5-5", 1_000_000, 1_000_000)).toBe(12);
+    expect(estimateCostUsd("claude-opus-5-6", 1_000_000, 1_000_000)).toBe(24);
+    expect(estimateCostUsd("claude-sonnet-5-6", 1_000_000, 1_000_000)).toBe(12);
     expect(estimateCostUsd("gemini-4-carbon", 1_000_000, 1_000_000)).toBe(24);
     expect(estimateCostUsd("z-ai/glm-5.4", 1_000_000, 1_000_000)).toBe(5.8);
   });
