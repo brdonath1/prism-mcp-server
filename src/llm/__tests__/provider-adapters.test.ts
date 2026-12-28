@@ -321,6 +321,44 @@ describe("provider adapters", () => {
   });
 
   it.each([
+    ["status", { status: "SENSITIVE user@example.test" }],
+    ["reason", { status: "incomplete", incomplete_details: { reason: "SENSITIVE user@example.test" } }],
+  ])("does not repeat free text from the Perplexity %s field", async (_field, override) => {
+    const { outcome } = await callAgent({ ...agentResponse, ...override });
+    expect(outcome).toMatchObject({ success: false, failure_class: "validation" });
+    expect(JSON.stringify(outcome)).toContain("unrecognized");
+    expect(JSON.stringify(outcome)).not.toContain("SENSITIVE");
+  });
+
+  const message = (text: string, status: string) => ({
+    type: "message",
+    role: "assistant",
+    status,
+    content: [{ type: "output_text", text, annotations: [] }],
+  });
+
+  it("rejects a Perplexity response with any unfinished message", async () => {
+    const { outcome } = await callAgent({
+      ...agentResponse,
+      output: [message("done", "completed"), message("partial", "incomplete")],
+    });
+    expect(outcome).toEqual({
+      success: false,
+      error: "provider response incomplete (message not completed)",
+      error_code: "API_ERROR",
+      failure_class: "validation",
+    });
+  });
+
+  it("joins the text of completed Perplexity messages", async () => {
+    const { outcome } = await callAgent({
+      ...agentResponse,
+      output: [message("first", "completed"), message("second", "completed")],
+    });
+    expect(outcome).toMatchObject({ success: true, content: "first\nsecond" });
+  });
+
+  it.each([
     ["incomplete", { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } }, "max_output_tokens"],
     ["failed", { status: "failed" }, "status=failed"],
     ["missing status", { status: undefined }, "status missing"],

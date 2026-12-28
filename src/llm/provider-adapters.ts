@@ -342,17 +342,23 @@ async function callPerplexityAgent(params: ProviderCallParams): Promise<Provider
   if (isRecord(payload) && payload.error != null) {
     return providerCompletionError("provider response reported an error");
   }
-  const incomplete = responsesIncompleteReason(payload);
-  if (incomplete) return providerCompletionError(`provider response incomplete (${incomplete})`);
   const status = stringValue(payload, "status");
   if (status !== "completed") {
-    return providerCompletionError("provider response incomplete (status missing)");
+    return providerCompletionError(
+      `provider response incomplete (${perplexityIncompleteReason(payload)})`,
+    );
   }
 
-  const content = arrayValue(payload, "output")
-    .flatMap((item) =>
-      stringValue(item, "type") === "message" ? arrayValue(item, "content") : [],
-    )
+  const messages = arrayValue(payload, "output")
+    .filter(isRecord)
+    .filter((item) => item.type === "message");
+  // Each message has its own status; an unfinished one must not be served.
+  if (messages.some((item) => item.status != null && item.status !== "completed")) {
+    return providerCompletionError("provider response incomplete (message not completed)");
+  }
+
+  const content = messages
+    .flatMap((item) => arrayValue(item, "content"))
     .map((part) => (stringValue(part, "type") === "output_text" ? stringValue(part, "text") : null))
     .filter((part): part is string => !!part)
     .join("\n")
@@ -377,6 +383,26 @@ async function callPerplexityAgent(params: ProviderCallParams): Promise<Provider
     transport: "perplexity_agent",
     stop_reason: status,
   };
+}
+
+// `status` and `incomplete_details.reason` are provider strings and the error
+// is logged, so only known codes are repeated.
+const PERPLEXITY_STATUS_CODES = new Set([
+  "incomplete",
+  "failed",
+  "cancelled",
+  "in_progress",
+  "queued",
+]);
+const PERPLEXITY_REASON_CODES = new Set(["max_output_tokens", "content_filter", "cancelled"]);
+
+function perplexityIncompleteReason(payload: unknown): string {
+  const status = stringValue(payload, "status");
+  if (!status) return "status missing";
+  const code = `status=${PERPLEXITY_STATUS_CODES.has(status) ? status : "unrecognized"}`;
+  const reason = stringValue(recordValue(payload, "incomplete_details"), "reason");
+  if (!reason) return code;
+  return `${code}, reason=${PERPLEXITY_REASON_CODES.has(reason) ? reason : "unrecognized"}`;
 }
 
 async function callGeminiGenerateContent(
