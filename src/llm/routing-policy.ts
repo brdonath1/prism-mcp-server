@@ -203,6 +203,10 @@ function providerModel(
   env: RoutingEnv,
 ): string {
   const override = env[provider.modelEnvVar]?.trim();
+  // Sonar Chat Completions is retired, and `model` now names an Agent API
+  // effort level. Existing deployments may still set a Sonar id:
+  // https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/overview
+  if (provider.id === "perplexity" && override && /^sonar(-pro)?$/i.test(override)) return "fast";
   return override || provider.defaultModel;
 }
 

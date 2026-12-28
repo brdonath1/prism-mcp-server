@@ -28,7 +28,11 @@ export interface ProviderSynthesisResult {
   model: string;
   transport: Extract<
     LlmTransport,
-    "openai_responses" | "openai_compatible_chat" | "gemini_generate_content" | "xai_responses"
+    | "openai_responses"
+    | "openai_compatible_chat"
+    | "perplexity_agent"
+    | "gemini_generate_content"
+    | "xai_responses"
   >;
   stop_reason?: string | null;
   /** D-275 telemetry: provider-measured cost in USD when the provider returns
@@ -112,6 +116,17 @@ export async function synthesizeViaProvider({
         });
       case "openai_compatible_chat":
         return await callOpenAiCompatibleChat({
+          decision,
+          apiKey,
+          systemPrompt,
+          userContent,
+          maxTokens: generationLimit,
+          timeoutMs: timeoutMs ?? MCP_SAFE_TIMEOUT,
+          env,
+          fetchImpl,
+        });
+      case "perplexity_agent":
+        return await callPerplexityAgent({
           decision,
           apiKey,
           systemPrompt,
@@ -291,6 +306,105 @@ async function callOpenAiCompatibleChat(
   };
 }
 
+/**
+ * Perplexity Agent API. `decision.model` is the effort level (for example
+ * "fast"). `store: false` only hides the response from later retrieval; it does
+ * not disable persistence, so it is not a privacy control. Search results come
+ * back as separate output items and are not part of the content.
+ */
+async function callPerplexityAgent(params: ProviderCallParams): Promise<ProviderSynthesisOutcome> {
+  const response = await fetchJson(
+    "https://api.perplexity.ai/v1/agent",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        effort: params.decision.model,
+        input: [
+          { type: "message", role: "system", content: params.systemPrompt },
+          { type: "message", role: "user", content: params.userContent },
+        ],
+        max_output_tokens: params.maxTokens,
+        store: false,
+      }),
+    },
+    params.timeoutMs,
+    params.fetchImpl,
+  );
+
+  const payload = await parseProviderPayload(response, params.env);
+  if (!response.ok) return providerHttpError(response.status, payload, params.env);
+
+  // The provider's error text is deliberately not propagated.
+  if (isRecord(payload) && payload.error != null) {
+    return providerCompletionError("provider response reported an error");
+  }
+  const status = stringValue(payload, "status");
+  if (status !== "completed") {
+    return providerCompletionError(
+      `provider response incomplete (${perplexityIncompleteReason(payload)})`,
+    );
+  }
+
+  const messages = arrayValue(payload, "output")
+    .filter(isRecord)
+    .filter((item) => item.type === "message");
+  // Each message has its own status; an unfinished one must not be served.
+  if (messages.some((item) => item.status != null && item.status !== "completed")) {
+    return providerCompletionError("provider response incomplete (message not completed)");
+  }
+
+  const content = messages
+    .flatMap((item) => arrayValue(item, "content"))
+    .map((part) => (stringValue(part, "type") === "output_text" ? stringValue(part, "text") : null))
+    .filter((part): part is string => !!part)
+    .join("\n")
+    .trim();
+  if (!content) return emptyProviderResponse(params.decision.model);
+
+  const usage = recordValue(payload, "usage");
+  const cost = recordValue(usage, "cost");
+  const usageCost = resolveUsageCost({
+    input: numericValue(usage, "input_tokens"),
+    output: numericValue(usage, "output_tokens"),
+    usd: stringValue(cost, "currency") === "USD" ? numericValue(cost, "total_cost") : null,
+  });
+  return {
+    success: true,
+    content,
+    input_tokens: usageCost.input_tokens,
+    output_tokens: usageCost.output_tokens,
+    cost_usd: usageCost.cost_usd,
+    cost_unknown: usageCost.cost_unknown,
+    model: params.decision.model,
+    transport: "perplexity_agent",
+    stop_reason: status,
+  };
+}
+
+// `status` and `incomplete_details.reason` are provider strings and the error
+// is logged, so only known codes are repeated.
+const PERPLEXITY_STATUS_CODES = new Set([
+  "incomplete",
+  "failed",
+  "cancelled",
+  "in_progress",
+  "queued",
+]);
+const PERPLEXITY_REASON_CODES = new Set(["max_output_tokens", "content_filter", "cancelled"]);
+
+function perplexityIncompleteReason(payload: unknown): string {
+  const status = stringValue(payload, "status");
+  if (!status) return "status missing";
+  const code = `status=${PERPLEXITY_STATUS_CODES.has(status) ? status : "unrecognized"}`;
+  const reason = stringValue(recordValue(payload, "incomplete_details"), "reason");
+  if (!reason) return code;
+  return `${code}, reason=${PERPLEXITY_REASON_CODES.has(reason) ? reason : "unrecognized"}`;
+}
+
 async function callGeminiGenerateContent(
   params: ProviderCallParams,
 ): Promise<ProviderSynthesisOutcome> {
@@ -415,7 +529,6 @@ function openAiCompatibleChatUrl(provider: RouteDecision["provider"]): string {
   if (provider === "deepseek") return "https://api.deepseek.com/chat/completions";
   // S208: Cerebras exposes an OpenAI-compatible chat endpoint under /v1.
   if (provider === "cerebras") return "https://api.cerebras.ai/v1/chat/completions";
-  if (provider === "perplexity") return "https://api.perplexity.ai/chat/completions";
   if (provider === "openrouter") return OPENROUTER_CHAT_COMPLETIONS_URL;
   return "https://api.openai.com/v1/chat/completions";
 }
@@ -426,6 +539,7 @@ function isProviderTransport(
   return (
     transport === "openai_responses" ||
     transport === "openai_compatible_chat" ||
+    transport === "perplexity_agent" ||
     transport === "gemini_generate_content" ||
     transport === "xai_responses"
   );

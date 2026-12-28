@@ -34,6 +34,7 @@ export type SynthesisTransport =
   | "messages_api_fallback"
   | "openai_responses"
   | "openai_compatible_chat"
+  | "perplexity_agent"
   | "gemini_generate_content"
   | "xai_responses";
 

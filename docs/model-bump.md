@@ -61,7 +61,7 @@ grep -rnE '"claude-[a-z]+-[0-9]' src --include='*.ts' | grep -v __tests__ | grep
 table (D-275 telemetry — feeds `estimateCostUsd` and the `LLM_CALL` cost
 line), deliberately OUTSIDE the single switch. Its rows are keyed by the
 *full provider model-id string* — `claude-opus-5-5`, `gpt-6.2-sol`,
-`gemini-4-carbon`, `deepseek-v4-pro`, `grok-4.7`, `sonar-pro`,
+`gemini-4-carbon`, `deepseek-v4-pro`, `grok-4.7`, `sonar-pro`, `fast`,
 `z-ai/glm-5.4` — across 4+ vendors this repo does not own defaults for
 anywhere else in the registry. Registry-keying it would add a layer of
 indirection without removing the hand-maintenance the table already

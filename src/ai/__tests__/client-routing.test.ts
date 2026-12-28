@@ -281,8 +281,8 @@ describe("synthesize() — per-call-site routing", () => {
       expect(routeLogs[0]).toMatchObject({
         surface: "synthesis_brief",
         provider: "perplexity",
-        model: "sonar-pro",
-        transport: "openai_compatible_chat",
+        model: "fast",
+        transport: "perplexity_agent",
         authEnvVar: "PERPLEXITY_API_KEY",
         liveInvocationAllowed: false,
         reason: "routing-dry-run",
@@ -291,6 +291,32 @@ describe("synthesize() — per-call-site routing", () => {
     } finally {
       stdoutSpy.mockRestore();
       delete process.env.PERPLEXITY_API_KEY;
+    }
+  });
+
+  it("sends a live Perplexity route with a legacy sonar-pro override as effort fast", async () => {
+    process.env.LLM_ROUTING_ENABLED = "true";
+    process.env.LLM_ROUTING_DRY_RUN = "false";
+    process.env.LLM_ROUTING_ALLOWED_PROVIDERS = "anthropic,perplexity";
+    process.env.LLM_ROUTING_SYNTHESIS_BRIEF_PROVIDER = "perplexity";
+    process.env.LLM_ROUTING_PERPLEXITY_MODEL = "sonar-pro";
+    process.env.PERPLEXITY_API_KEY = "pplx-test-secret-should-not-log";
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text: "agent text" }] }],
+      usage: { input_tokens: 3, output_tokens: 2 },
+    }), { status: 200 }));
+
+    try {
+      const result = await synthesize("sys", "user", undefined, undefined, undefined, false, "brief");
+
+      expect(result).toMatchObject({ success: true, content: "agent text", transport: "perplexity_agent" });
+      expect(mockMessagesCreate).not.toHaveBeenCalled();
+      expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)).effort).toBe("fast");
+    } finally {
+      fetchSpy.mockRestore();
+      delete process.env.PERPLEXITY_API_KEY;
+      delete process.env.LLM_ROUTING_PERPLEXITY_MODEL;
     }
   });
 

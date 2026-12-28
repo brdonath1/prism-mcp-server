@@ -31,6 +31,7 @@ export type LlmTransport =
   | "existing"
   | "openai_responses"
   | "openai_compatible_chat"
+  | "perplexity_agent"
   | "gemini_generate_content"
   | "xai_responses"
   | "blocked";

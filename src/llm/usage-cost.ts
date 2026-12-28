@@ -1,7 +1,8 @@
 /**
  * Shared cost-precedence helper for provider usage (telemetry honesty):
  *   1. provider-measured cost (xAI `cost_in_usd_ticks / 1e10`, includes tool
- *      fees such as X Search) wins;
+ *      fees such as X Search) wins, as does a provider-reported USD total
+ *      (Perplexity `usage.cost.total_cost`);
  *   2. else a price-table estimate, but ONLY when both token counts were
  *      reported;
  *   3. else the cost is UNKNOWN. Missing counts are never substituted with 0,
@@ -20,8 +21,11 @@ export function resolveUsageCost(raw: {
   input: number | null | undefined;
   output: number | null | undefined;
   ticks?: number | null;
+  usd?: number | null;
 }): UsageCost {
-  const cost_usd = typeof raw.ticks === "number" && Number.isFinite(raw.ticks) ? raw.ticks / 1e10 : null;
+  const fromTicks = typeof raw.ticks === "number" && Number.isFinite(raw.ticks) ? raw.ticks / 1e10 : null;
+  const fromUsd = typeof raw.usd === "number" && Number.isFinite(raw.usd) && raw.usd >= 0 ? raw.usd : null;
+  const cost_usd = fromUsd ?? fromTicks;
   const hasBoth = typeof raw.input === "number" && typeof raw.output === "number";
   return {
     input_tokens: raw.input ?? 0,
