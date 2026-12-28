@@ -39,13 +39,41 @@ describe("LLM routing policy", () => {
       },
     )).toMatchObject({
       provider: "perplexity",
-      model: "sonar-pro",
-      transport: "openai_compatible_chat",
+      model: "fast",
+      transport: "perplexity_agent",
       authEnvVar: "PERPLEXITY_API_KEY",
       liveInvocationAllowed: false,
       reason: "routing-dry-run",
       fallbackChain: ["perplexity", "anthropic"],
     });
+  });
+
+  it.each([
+    [undefined, "fast"],
+    ["sonar", "fast"],
+    [" Sonar-Pro ", "fast"],
+    ["medium", "medium"],
+  ])("resolves a Perplexity model override of %j to %s", (override, expected) => {
+    expect(resolveRoute(
+      { surface: "synthesis_brief", taskClass: "research-citation" },
+      {
+        LLM_ROUTING_ENABLED: "true",
+        LLM_ROUTING_DRY_RUN: "true",
+        LLM_ROUTING_SYNTHESIS_BRIEF_PROVIDER: "perplexity",
+        LLM_ROUTING_PERPLEXITY_MODEL: override,
+      },
+    ).model).toBe(expected);
+  });
+
+  it("leaves a Sonar override on another provider unchanged", () => {
+    expect(resolveRoute(
+      { surface: "synthesis_brief", taskClass: "synthesis-brief" },
+      {
+        LLM_ROUTING_ENABLED: "true",
+        LLM_ROUTING_SYNTHESIS_BRIEF_PROVIDER: "openai",
+        LLM_ROUTING_OPENAI_MODEL: "sonar-pro",
+      },
+    ).model).toBe("sonar-pro");
   });
 
   it("authorizes live OpenAI synthesis routing only when dry-run is disabled and auth is present", () => {

@@ -43,6 +43,12 @@ describe("pricing — static list-price estimates", () => {
     }
   });
 
+  it("prices the Perplexity fast effort by exact id only", () => {
+    expect(estimateCostUsd("fast", 1_000_000, 1_000_000)).toBe(1.2);
+    expect(estimateCostUsd("fast-other-model", 1_000_000, 1_000_000)).toBeNull();
+    expect(estimateCostUsd("medium", 1_000_000, 1_000_000)).toBeNull();
+  });
+
   it("prefix-matches dated variants of the F-G-A11 rows", () => {
     expect(estimateCostUsd("deepseek-v4-pro-20260801", 1_000_000, 0)).toBe(0.65);
     expect(estimateCostUsd("sonar-pro-online", 1_000_000, 0)).toBe(3);

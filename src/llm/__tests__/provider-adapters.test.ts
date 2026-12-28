@@ -215,35 +215,127 @@ describe("provider adapters", () => {
     });
   });
 
-  it("calls Perplexity through its OpenAI-compatible chat endpoint", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      choices: [{ message: { content: "perplexity text" }, finish_reason: "stop" }],
-      usage: { prompt_tokens: 13, completion_tokens: 5 },
-    }), { status: 200 }));
+  // Trimmed from a real Agent API response.
+  const agentResponse = {
+    object: "response",
+    status: "completed",
+    error: null,
+    incomplete_details: null,
+    model: "openai/gpt-6-luna",
+    service_tier: "priority",
+    output: [
+      {
+        type: "search_results",
+        queries: ["What is the capital of Texas?"],
+        results: [{ id: 1, url: "https://example.test/texas", snippet: "SEARCH SNIPPET TEXT" }],
+      },
+      {
+        type: "message",
+        role: "assistant",
+        status: "completed",
+        content: [{ type: "output_text", text: "Austin is the capital of Texas.[3]", annotations: [] }],
+      },
+    ],
+    usage: {
+      input_tokens: 6274,
+      output_tokens: 13,
+      cost: { currency: "USD", total_cost: 0.00217, tool_calls_cost: 0.001 },
+    },
+  };
 
+  async function callAgent(payload: unknown, status = 200) {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status }));
     const outcome = await synthesizeViaProvider({
       decision: decision({
         provider: "perplexity",
-        model: "sonar-pro",
-        transport: "openai_compatible_chat",
+        model: "fast",
+        transport: "perplexity_agent",
         authEnvVar: "PERPLEXITY_API_KEY",
       }),
       systemPrompt: "system instructions",
       userContent: "user input",
+      maxTokens: 123,
       env: { PERPLEXITY_API_KEY: "perplexity-test-secret" },
       fetchImpl,
     });
+    return { outcome, fetchImpl };
+  }
 
-    expect(outcome).toMatchObject({
+  it("calls the Perplexity Agent API and reports the measured cost", async () => {
+    const { outcome, fetchImpl } = await callAgent(agentResponse);
+
+    expect(outcome).toEqual({
       success: true,
-      content: "perplexity text",
-      input_tokens: 13,
-      output_tokens: 5,
-      model: "sonar-pro",
-      transport: "openai_compatible_chat",
+      content: "Austin is the capital of Texas.[3]",
+      input_tokens: 6274,
+      output_tokens: 13,
+      cost_usd: 0.00217,
+      cost_unknown: false,
+      model: "fast",
+      transport: "perplexity_agent",
+      stop_reason: "completed",
     });
-    const [url] = fetchImpl.mock.calls[0];
-    expect(url).toBe("https://api.perplexity.ai/chat/completions");
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe("https://api.perplexity.ai/v1/agent");
+    expect(init.headers.Authorization).toBe("Bearer perplexity-test-secret");
+    expect(JSON.parse(init.body)).toEqual({
+      effort: "fast",
+      input: [
+        { type: "message", role: "system", content: "system instructions" },
+        { type: "message", role: "user", content: "user input" },
+      ],
+      max_output_tokens: 123,
+      store: false,
+    });
+  });
+
+  it.each([
+    ["no cost", undefined, null],
+    ["a non-USD cost", { currency: "EUR", total_cost: 1 }, null],
+    ["a negative cost", { currency: "USD", total_cost: -1 }, null],
+    ["a zero cost", { currency: "USD", total_cost: 0 }, 0],
+  ])("handles %s from the Perplexity Agent API", async (_name, cost, expected) => {
+    const { outcome } = await callAgent({
+      ...agentResponse,
+      usage: { input_tokens: 10, output_tokens: 2, cost },
+    });
+    expect(outcome).toMatchObject({ success: true, cost_usd: expected, cost_unknown: false });
+  });
+
+  it("marks Perplexity cost unknown without a cost or token counts", async () => {
+    const { outcome } = await callAgent({ ...agentResponse, usage: {} });
+    expect(outcome).toMatchObject({ success: true, cost_usd: null, cost_unknown: true });
+  });
+
+  it.each([
+    [401, "AUTH"],
+    [500, "API_ERROR"],
+  ])("maps a Perplexity HTTP %i failure", async (status, errorCode) => {
+    const { outcome } = await callAgent({ error: { message: "RAW PROVIDER TEXT" } }, status);
+    expect(outcome).toEqual({
+      success: false,
+      error: `provider HTTP ${status}`,
+      error_code: errorCode,
+      failure_class: "http",
+    });
+  });
+
+  it.each([
+    ["incomplete", { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } }, "max_output_tokens"],
+    ["failed", { status: "failed" }, "status=failed"],
+    ["missing status", { status: undefined }, "status missing"],
+    ["completed with an error", { error: { message: "RAW PROVIDER TEXT" } }, "reported an error"],
+    ["failed with an error", { status: "failed", error: { message: "RAW PROVIDER TEXT" } }, "reported an error"],
+    ["empty text", { output: [agentResponse.output[0]] }, "empty text content"],
+  ])("rejects a Perplexity response that is %s", async (_name, override, message) => {
+    const { outcome } = await callAgent({ ...agentResponse, ...override });
+    expect(outcome).toMatchObject({
+      success: false,
+      error_code: "API_ERROR",
+      failure_class: "validation",
+      error: expect.stringContaining(message),
+    });
+    expect(JSON.stringify(outcome)).not.toContain("RAW PROVIDER TEXT");
   });
 
   it("calls the xAI Responses API and parses response text", async () => {

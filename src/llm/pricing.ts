@@ -118,7 +118,12 @@ const MODEL_PRICE_TABLE: Record<string, ModelPrice> = {
   "z-ai/glm-5.2": { input_per_mtok: 1.15, output_per_mtok: 3.7 },
   // F-G-A11 (2026-08-14) — UNVERIFIED, see the header block.
   "deepseek-v4-pro": { input_per_mtok: 0.65, output_per_mtok: 2.15 },
+  // Kept so historical Sonar rows still price.
   "sonar-pro": { input_per_mtok: 3, output_per_mtok: 15 },
+  // Perplexity Agent API effort "fast": a fallback for when the response has no
+  // cost. Assumes openai/gpt-6-luna ($0.10/$0.50) served at priority (x2), and
+  // excludes the $0.001 fee per web search.
+  fast: { input_per_mtok: 0.2, output_per_mtok: 1 },
   // S208 Cerebras catalog (2026-08-16) -- UNVERIFIED, see the header block.
   "zai-glm-4.7": { input_per_mtok: 0.6, output_per_mtok: 2.2 },
   "gpt-oss-120b": { input_per_mtok: 0.35, output_per_mtok: 0.75 },
@@ -140,7 +145,9 @@ export function estimateCostUsd(
   let match: ModelPrice | null = null;
   let matchLength = 0;
   for (const [prefix, price] of Object.entries(MODEL_PRICE_TABLE)) {
-    if (normalized.startsWith(prefix) && prefix.length > matchLength) {
+    // "fast" is an effort level, not a model family: exact match only.
+    const matches = prefix === "fast" ? normalized === prefix : normalized.startsWith(prefix);
+    if (matches && prefix.length > matchLength) {
       match = price;
       matchLength = prefix.length;
     }

@@ -64,6 +64,7 @@ export interface SynthesisResult {
     | "messages_api_fallback"
     | "openai_responses"
     | "openai_compatible_chat"
+    | "perplexity_agent"
     | "gemini_generate_content"
     | "xai_responses";
   /** brief-456 (SRV-07): the Messages API stop_reason, propagated so callers
@@ -298,6 +299,7 @@ function providerForTransport(transport: string, chainProvider: string): string 
   switch (transport) {
     case "openai_responses":
     case "openai_compatible_chat":
+    case "perplexity_agent":
     case "gemini_generate_content":
     case "xai_responses":
       return chainProvider;
